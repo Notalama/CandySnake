@@ -34,6 +34,14 @@ The default language is Ukrainian; switch to English under **Мова**. Setting
 
 The guided modes use manual movement, safe edges and overlap without changing the Free Play controls. **Choose Level** shows all unlocked shapes for the selected drawing mode. Progress cycles back to the first shape. Short synthesized sound effects are optional and off by default.
 
+### Graphics
+
+Under **Графіка / Graphics**, choose **Покращена / Enhanced** (default) for stronger studio lighting, glossy highlights and a woven mat, or **Класична / Classic** for the lighter shading. Both use the same touch controls, rounded body and crossing shadows. Switching profiles preserves the current drawing.
+
+### Ukrainian Letters
+
+Choose **Вивчай літери / Ukrainian Letters** to trace 33 printed capitals. The language setting changes the menu language. The alphabet stays Ukrainian. Follow the sweets on the highlighted stroke. When a stroke turns green, lift your finger and start again at the snake's new position. Other strokes stay visible as pale guides. A coral ring indicates a missed section. Letters advance after every stroke has been traced, then cycle from Я to А.
+
 ## Static hosting and iPad
 
 1. Run `npm run build`. Upload **the contents of `dist/` together**, including `sw.js`, `icons/`, `manifest.webmanifest` and `assets/`, to a static HTTPS host. A subdirectory works; open its URL with a trailing slash. Serve JS as JavaScript and the manifest as `application/manifest+json`. Allow `index.html` and `sw.js` to revalidate; hashed assets can use immutable caching. Do not open `index.html` via `file:`.
@@ -57,13 +65,9 @@ Alternatively, use `CHROME=/path/to/chrome npm run test:browser` for an existing
 ## Implementation and limits
 
 - `src/game.ts`, `free.ts`, `trail.ts` and `levels.ts` contain the WebGL-independent simulation. A capped 120 Hz fixed step drives steering, distance samples, a spatial index, unique coverage and level progression. The short screen dimension is 1,000 world units. Drawing coordinates stay square across rotations; Free Play reorients the active path with the board.
-- `src/render/` contains the orthographic scene, swept tube, vinyl character, procedural candy models, contact shadows and painted mat. A shader orders crossings by path distance. Free Play caps the live length at 12,000 units. Very long drawings bake older stationary tube sections into a fixed 1,536² layer, keeping a CPU copy for context restoration. Overlapping shadows keep only the strongest value, so retraced lines never darken. Pixel ratio is capped at 2 with a total pixel budget and reduces on sustained slow frames; if that does not help (for example, Low Power Mode caps the display at 30 FPS), full sharpness returns. Idle rendering is throttled. Reduced-motion preferences suppress decorative movement and particles.
+- `src/render/` contains the orthographic scene, swept tube, vinyl character, procedural candy models, contact shadows and painted mat. The rendering spine smooths position and heading independently from the input path. A shader orders crossings and contact shadows by path distance. Free Play caps the live length at 12,000 units. Very long drawings bake older stationary tube sections into a fixed 1,536² layer, keeping a CPU copy for context restoration. Overlapping shadows keep only the strongest value, so retraced lines never darken. Pixel ratio is capped at 2 with a total pixel budget and reduces on sustained slow frames; if that does not help (for example, Low Power Mode caps the display at 30 FPS), full sharpness returns. Idle rendering is throttled. Reduced-motion preferences suppress decorative movement and particles.
 - `src/input.ts`, `drawer.ts`, `settings.ts` and `localization.ts` handle input, the modal draft, versioned preferences and translations. Backgrounding or losing WebGL clears the pointer and pauses simulation.
 - Use a modern browser with WebGL 2, Pointer Events and native dialogs (target Safari 16+). System edge gestures, Home indicator gestures and browser chrome are controlled by iPadOS. A browser emulator cannot validate real-device palm rejection, Safari toolbar changes, standalone installation, GPU memory pressure, thermal performance or sustained frame rate. Check these on the intended iPad in both orientations and Split View.
-
-### Ukrainian Letters
-
-Choose **Вивчай літери / Ukrainian Letters** to trace 33 printed capitals. The language setting changes the menu language. The alphabet stays Ukrainian. Follow the sweets on the highlighted stroke. When a stroke turns green, lift your finger and start again at the snake's new position. Other strokes stay visible as pale guides. A coral ring indicates a missed section. Letters advance after every stroke has been traced, then cycle from Я to А.
 
 ### Adding levels
 

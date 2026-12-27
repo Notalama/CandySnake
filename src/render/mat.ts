@@ -7,6 +7,27 @@ const pale = (hex: string) => {
   return `rgb(${channel(1)} ${channel(3)} ${channel(5)})`
 }
 
+// A tiny repeating weave is composited only when the mat changes.
+function weave(c: CanvasRenderingContext2D, w: number, h: number) {
+  const tile = document.createElement('canvas')
+  tile.width = tile.height = 12
+  const t = tile.getContext('2d')!
+  for (let x = 0; x < 12; x += 6) {
+    for (let y = 0; y < 12; y += 6) {
+      t.save()
+      t.translate(x + 3, y + 3)
+      if (x === y) t.rotate(Math.PI / 2)
+      t.fillStyle = '#b7613a12'
+      t.fillRect(-3, 1, 6, 1)
+      t.fillStyle = '#ffffff58'
+      t.fillRect(-2, -2, 4, 1)
+      t.restore()
+    }
+  }
+  c.fillStyle = c.createPattern(tile, 'repeat')!
+  c.fillRect(-w / 2, -h / 2, w, h)
+}
+
 export function paint(canvas: HTMLCanvasElement, game: Game) {
   const { w, h } = game.board
   const scale = Math.min(2, (canvas.clientHeight / h) * devicePixelRatio)
@@ -18,7 +39,8 @@ export function paint(canvas: HTMLCanvasElement, game: Game) {
     c.beginPath()
     c.roundRect(-w / 2 + inset, -h / 2 + inset, w - 2 * inset, h - 2 * inset, r)
   }
-  c.fillStyle = '#ffc6ba'
+  const enhanced = game.settings.graphics === 'enhanced'
+  c.fillStyle = enhanced ? '#f59d94' : '#ffc6ba'
   c.fillRect(-w / 2, -h / 2, w, h)
   c.fillStyle = '#fff9d933'
   for (let i = -Math.max(w, h) / 2; i < Math.max(w, h) / 2; i += 54) {
@@ -60,8 +82,8 @@ export function paint(canvas: HTMLCanvasElement, game: Game) {
   c.clip()
   const light = c.createRadialGradient(-80, -120, 35, 0, 0, Math.max(w, h) * 0.7)
   light.addColorStop(0, '#fff9e9')
-  light.addColorStop(0.78, '#fff3d9')
-  light.addColorStop(1, '#ffeaca')
+  light.addColorStop(0.78, enhanced ? '#ffedcd' : '#fff3d9')
+  light.addColorStop(1, enhanced ? '#ffd9b9' : '#ffeaca')
   c.fillStyle = light
   c.fillRect(-w / 2, -h / 2, w, h)
   if (!game.wraps) {
@@ -73,6 +95,18 @@ export function paint(canvas: HTMLCanvasElement, game: Game) {
     c.shadowOffsetY = 6 * scale
     c.stroke()
     c.shadowColor = 'transparent'
+  }
+  if (enhanced) {
+    weave(c, w, h)
+    if (!game.wraps) {
+      rect(62, 78)
+      c.setLineDash([9, 8])
+      c.lineWidth = 3
+      c.lineCap = 'round'
+      c.strokeStyle = '#c67f5559'
+      c.stroke()
+      c.setLineDash([])
+    }
   }
   // Tone-on-tone fabric print. Keep the large contrasting shapes for toys.
   let seed = 7913

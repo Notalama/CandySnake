@@ -65,6 +65,9 @@ export class Drawer {
           if (d.gameMode !== value) d.levelIndex = 0
           d.gameMode = value as Settings['gameMode']
           break
+        case 'graphics':
+          d.graphics = value as Settings['graphics']
+          break
         case 'autoSpeed':
           d.autoSpeed = value as Settings['autoSpeed']
           break
@@ -101,7 +104,7 @@ export class Drawer {
     const toggle = (key: 'autoMovement' | 'walls' | 'soundEffects') =>
       `<button class="row" data-action="${key}" data-value="" role="switch" aria-checked="${d[key]}">${l[key]}<i></i></button>`
     const segments = (
-      key: 'autoSpeed' | 'selfCollision' | 'language',
+      key: 'autoSpeed' | 'selfCollision' | 'language' | 'graphics',
       label: string,
       values: string[],
       disabled = false,
@@ -146,6 +149,7 @@ export class Drawer {
         ${segments('selfCollision', l.collision, ['trimTail', 'overlap'])}`
           : `<button data-action="levels" class="choose">${preview(d.levelIndex)}${l.levels}${icon('next')}</button>`
       }
+      ${segments('graphics', l.graphics, ['classic', 'enhanced'])}
       ${toggle('soundEffects')}
       ${segments('language', l.language, keys(languages))}
       <button class="restart" data-action="restart">${icon('restart')}${l.restart}</button>

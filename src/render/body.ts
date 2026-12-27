@@ -22,6 +22,7 @@ const vertexShader = `
   }`
 const fragmentShader = `
   uniform float straight;
+  uniform bool enhanced;
   centroid varying vec3 detail;
   varying vec3 n;
   float spot(vec2 p,vec2 center,vec2 size) {
@@ -45,6 +46,16 @@ const fragmentShader = `
       color=mix(color,vec3(.87,.97,.41),spots*.81);
       color*=mix(vec3(.63,.62,.66)+.47*light,vec3(.90)+.10*light,belly);
       color+=.14*glow+.07*pow(1.-max(normal.z,0.),3.);
+      if(enhanced) {
+        // Tinted vinyl, warm reflected light and a narrow softbox reflection.
+        float facing=clamp(dot(normal,vec3(0.,-.259,.966)),0.,1.);
+        float rim=pow(1.-facing,3.);
+        float gloss=pow(max(0.,dot(normal,normalize(vec3(-.23,.24,.94)))),72.);
+        float bounce=clamp(-normal.y,0.,1.);
+        color*=mix(vec3(.48,.68,.82),vec3(1.,1.02,.95),smoothstep(-.3,1.,light));
+        color+=vec3(.19,.10,.045)*bounce*bounce;
+        color+=vec3(.21,.31,.25)*rim+vec3(.33,.29,.22)*gloss;
+      }
       gl_FragColor=vec4(color,1.);
     #endif
     #include <colorspace_fragment>
@@ -90,7 +101,7 @@ class Strip {
         fragmentShader,
         defines: shade ? { SHADOW: 1 } : {},
         side: T.DoubleSide,
-        uniforms: { straight: { value: 0 } },
+        uniforms: { straight: { value: 0 }, enhanced: { value: false } },
         transparent: shade,
         depthWrite: !shade,
         // Overlapping shadows keep the strongest value and never add up to a
@@ -132,6 +143,10 @@ export class Body {
   constructor(private ghost = false) {
     this.meshes = [this.shade.mesh, this.tube.mesh]
     this.group.add(...this.meshes)
+  }
+  set enhanced(on: boolean) {
+    const material = this.tube.mesh.material as T.ShaderMaterial
+    material.uniforms.enhanced.value = on
   }
   // The canvas is premultiplied, the stored drawing layer is not.
   baking(on: boolean) {

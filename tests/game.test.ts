@@ -405,7 +405,11 @@ it('validates stored preferences and tolerates unavailable storage', () => {
     JSON.stringify({ version: 1, data: { ...defaults, levelIndex: 27 } }),
   ])
     expect(readSettings()).toEqual(defaults)
-  saveSettings({ ...defaults, walls: false })
+  const { graphics, ...olderSave } = defaults
+  value = JSON.stringify({ version: 1, data: { ...olderSave, walls: false } })
+  expect(readSettings()).toEqual({ ...defaults, walls: false })
+  saveSettings({ ...defaults, walls: false, graphics: 'classic' })
+  expect(readSettings().graphics).toBe('classic')
   expect(readSettings().walls).toBe(false)
   vi.stubGlobal('localStorage', undefined)
   expect(readSettings()).toEqual(defaults)

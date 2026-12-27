@@ -14,6 +14,7 @@ export interface Settings {
   walls: boolean
   autoSpeed: 'verySlow' | 'slow' | 'medium' | 'fast'
   selfCollision: 'trimTail' | 'overlap'
+  graphics: 'classic' | 'enhanced'
   soundEffects: boolean
   language: 'uk' | 'en'
   levelIndex: number
@@ -25,6 +26,7 @@ export const defaults: Settings = {
   walls: true,
   autoSpeed: 'slow',
   selfCollision: 'trimTail',
+  graphics: 'enhanced',
   soundEffects: false,
   language: 'uk',
   levelIndex: 0,
@@ -39,6 +41,7 @@ export function readSettings(): Settings {
       version === 1 &&
       Object.hasOwn(counts, s.gameMode) &&
       Object.hasOwn(speeds, s.autoSpeed) &&
+      (s.graphics === undefined || ['classic', 'enhanced'].includes(s.graphics)) &&
       ['uk', 'en'].includes(s.language) &&
       ['trimTail', 'overlap'].includes(s.selfCollision) &&
       [s.walls, s.soundEffects, s.autoMovement].every((x) => typeof x === 'boolean') &&
@@ -46,7 +49,7 @@ export function readSettings(): Settings {
       s.levelIndex >= 0 &&
       s.levelIndex < counts[s.gameMode as Settings['gameMode']]
     )
-      return s
+      return { ...defaults, ...s }
   } catch {
     /* Private browsing or corrupt data. */
   }

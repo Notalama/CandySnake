@@ -77,6 +77,7 @@ export class View extends Stage {
   private sweets = new Map<Point, T.Group>()
   private archive?: Archive
   private revision = -1
+  private enhanced?: boolean
   private reduced = matchMedia('(prefers-reduced-motion: reduce)')
   private sparks = Array.from({ length: 40 }, (_, i) => {
     const obj = ball(this.world, ['#fffefa', '#ffd278', '#ffa9bd', '#a6e7ca'][i % 4], 0, 0, 0, 1)
@@ -134,6 +135,13 @@ export class View extends Stage {
       const opacity = reduced || g.free ? 1 : Math.min(1, g.elapsed / 0.28)
       this.renderer.domElement.style.opacity = String(opacity)
       this.fading = opacity < 1
+    }
+    const enhanced = g.settings.graphics === 'enhanced'
+    if (this.enhanced !== enhanced) {
+      this.enhanced = enhanced
+      this.lighting(enhanced)
+      this.body.enhanced = this.ghost.enhanced = enhanced
+      if (g.revision === this.revision) paint(this.mat, g)
     }
     if (g.revision !== this.revision) {
       this.archive?.show(false)

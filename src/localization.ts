@@ -1,6 +1,9 @@
 export const text = {
   uk: {
     settings: 'Налаштування',
+    graphics: 'Графіка',
+    classic: 'Класична',
+    enhanced: 'Покращена',
     mode: 'Режим гри',
     freePlay: 'Вільна гра',
     color: 'Замалюй поле',
@@ -28,6 +31,9 @@ export const text = {
   },
   en: {
     settings: 'Parent Settings',
+    graphics: 'Graphics',
+    classic: 'Classic',
+    enhanced: 'Enhanced',
     mode: 'Game Mode',
     freePlay: 'Free Play',
     color: 'Color the Playground',
