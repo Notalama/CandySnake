@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { clamp, dist, type Board } from '../math'
 import { tiles, type Sample, type Trail } from '../trail'
+import { Spine } from './spine'
 import { rise } from './stage'
 
 // The ribbon is a swept round tube. Depth is biased by path order rather
@@ -14,9 +15,9 @@ const vertexShader = `
     n=normal;
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
     #ifdef SHADOW
-      gl_Position.z=.52+.04*abs(along.y);
+      gl_Position.z=.38-.30*along.z;
     #else
-      gl_Position.z=.38-.30*along.z-.00002*position.z;
+      gl_Position.z=.38-.30*along.z-.0015*normal.z;
     #endif
   }`
 const fragmentShader = `
@@ -119,6 +120,7 @@ const angles = Array.from({ length: sides + 1 }, (_, i) => {
 type Path = Pick<Trail, 'points' | 'head' | 'start' | 'tail' | 'distance' | 'length'>
 export class Body {
   group = new T.Group()
+  private spine = new Spine(2600)
   private tube = new Strip(sides, 2600)
   private shade = new Strip(6, 2600, true)
   private copies = new Map<string, T.Group>()
@@ -182,17 +184,11 @@ export class Body {
     const tube = this.tube,
       shade = this.shade
     const front = get(count - 1)
-    let dx = 1,
-      dy = 0
+    this.spine.update(get, count, r)
+    const span = Math.max(front.s - start, 1)
     for (let i = 0; i < count; i++) {
-      const p = get(i),
-        a = get(i - 2),
-        b = get(Math.min(i + 2, count - 1))
-      const d = dist(a, b)
-      if (d > 0.001) {
-        dx = (b.x - a.x) / d
-        dy = -(b.y - a.y) / d
-      }
+      const p = get(i)
+      const dx = Math.cos(this.spine.angle(i)), dy = -Math.sin(this.spine.angle(i))
       const tail = Math.max(0, p.s - start),
         neck = front.s - p.s
       const taper =
@@ -201,9 +197,11 @@ export class Body {
         (0.39 + 0.61 * Math.sin(Math.min(1, tail / (r * 3.3)) * 1.57))
       const radius = r * taper * (1 + 0.125 * Math.exp(-(((neck - wave) / 38) ** 2)))
       const sway = Math.sin(t * 2.2) * 4 * Math.max(0, 1 - tail / 90)
-      const x = p.x - dy * sway,
-        y = -p.y + dx * sway
-      const level = this.ghost ? (i / count) * 0.2 - 0.3 : i / count
+      const x = this.spine.x(i) - dy * sway,
+        y = -this.spine.y(i) + dx * sway
+      const level = this.ghost ? (i / count) * 0.2 - 0.3 : (p.s - start) / span
+      // Bias shadows behind their own bend but in front of older crossings.
+      const shadowLevel = this.ghost ? -0.4 : Math.max(-0.08, level - (4 * r) / span)
       for (let j = 0; j <= sides; j++) {
         const { a, sin, cos } = angles[j],
           k = i * (sides + 1) + j
@@ -219,7 +217,7 @@ export class Body {
           w = s * radius * 1.65,
           k = i * 7 + j
         shade.position.setXYZ(k, x + 5 - dy * w, y - r * 0.47 + dx * w, 0)
-        shade.along.setXYZ(k, p.s, s, level)
+        shade.along.setXYZ(k, p.s, s, shadowLevel)
       }
     }
     tube.count = shade.count = count
