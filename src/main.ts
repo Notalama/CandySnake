@@ -52,7 +52,8 @@ let lost = false,
   adaptive = true,
   lastDraw = 0
 const paused = () => drawer.dialog.open || lost || document.hidden
-const input = connect(canvas, paused, open, () => game.free)
+// A lift and new touch can both occur between two animation frames.
+const input = connect(canvas, paused, open, () => game.free, () => game.steering.release())
 const interrupt = () => {
   input.pointer.clear()
   last = 0

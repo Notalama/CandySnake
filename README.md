@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Open the URL Vite prints (normally `http://localhost:5173`). Hold a finger or the primary mouse button anywhere on the mat. Move it to steer, hold still to let the snake catch up, and lift to stop. Additional touches are ignored, and a palm left resting on the glass does not block the next finger. In Free Play the snake sits slightly above a fingertip so its face stays visible. The snake can turn all the way around.
+Open the URL Vite prints (normally `http://localhost:5173`). Hold a finger or the primary mouse button anywhere on the mat. On a distant press the snake approaches at 2.8 short screen lengths per second. Once it catches up it follows the drag directly, even when automatic movement is enabled. Lift to stop or resume automatic movement. Additional touches are ignored, and a palm left resting on the glass does not block the next finger. In Free Play the snake sits slightly above a fingertip so its face stays visible. The snake can turn all the way around.
 
 ```sh
 npm run test       # deterministic logic tests, no browser required
@@ -30,7 +30,7 @@ The default language is Ukrainian; switch to English under **Мова**. Setting
 
 - **Вільна гра / Free Play:** Collect sweets to grow. Touching a distant part of the body trims the tail by default; the loose piece softly melts away. Choose Overlap to cross freely. Walls slide and stop safely. With walls off, hold near the edge to cross to the opposite side. Automatic Movement continues after release, turns away from walls and has four speeds, from Very Slow to Fast. The default is off, with Slow selected.
 - **Замалюй поле / Color the Playground:** Paint six different silhouettes with a growing, anchored snake. Only newly covered area counts. Filling about 81% of the reachable area completes the picture.
-- **Малюй цукерками / Candy Drawing:** Follow the dotted sweets through twelve outlines: circle, oval, triangle, square, heart, star, cloud, apple, fish, flower, butterfly and bunny. The closest sweet is slightly larger as a wordless hint. Order doesn't matter. The game fills small gaps, shows the finished outline for about three seconds and advances automatically.
+- **Малюй цукерками / Candy Drawing:** Follow the dotted sweets through twelve outlines: circle, oval, triangle, square, heart, star, cloud, apple, fish, flower, butterfly and bunny. The closest sweet is slightly larger as a wordless hint. Order doesn't matter. Sweep the head over every sweet and the entire dotted path, including the starting tail. A coral ring marks any remaining gap after the last sweet. The finished outline appears for about three seconds before the next level starts.
 
 Both drawing modes use manual movement, safe edges and overlap without changing the Free Play controls. **Choose Level** shows all unlocked shapes for the selected drawing mode. Progress cycles back to the first shape. Short synthesized sound effects are optional and off by default.
 

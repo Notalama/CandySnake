@@ -1,11 +1,12 @@
-import { clamp, dist, polar, project, pt, turn, type Board, type Point } from './math'
+import { clamp, dist, mix, polar, project, pt, turn, type Board, type Point } from './math'
 import { Trail } from './trail'
 import { speeds, type Settings } from './settings'
 
 export type Candy = Point & { kind: number; born: number }
-export const radius = 47
-export const margin = 135
-export const manualSpeed = 264
+export const radius = 37
+export const margin = 120
+// The short edge is 1,000 units. Only the initial approach is speed limited.
+const catchUpSpeed = 2800
 
 export function initialTrail(board: Board) {
   const path: Point[] = []
@@ -103,20 +104,21 @@ export class Steering {
   private edgeX = 0
   private edgeY = 0
   private last?: Point
-  follow(p: Point, target: Point, amount: number) {
+  private tracking = false
+  release() {
+    this.tracking = false
+    this.last = undefined
+  }
+  follow(p: Point, target: Point, dt: number) {
     const d = dist(p, target)
-    if (d < 1.6) return p
-    const desired = Math.atan2(target.y - p.y, target.x - p.x)
-    const delta = turn(this.angle, desired)
-    const limit = amount / Math.min(52, d * 0.24)
-    this.angle += clamp(delta, -limit, limit)
-    if (d <= amount) return target
-    const v = polar(this.angle, amount)
-    return pt(p.x + v.x, p.y + v.y)
+    if (d > 0) this.angle = Math.atan2(target.y - p.y, target.x - p.x)
+    if (this.tracking || d <= catchUpSpeed * dt) {
+      this.tracking = true
+      return target
+    }
+    return mix(p, target, (catchUpSpeed * dt) / d)
   }
   free(head: Point, target: Point | null, dt: number, b: Board, s: Settings) {
-    const amount = dt * (s.autoMovement ? speeds[s.autoSpeed] : manualSpeed)
-    if (!target) this.last = undefined
     if (target) {
       let goal = bounded(target, b)
       if (!s.walls) {
@@ -133,14 +135,10 @@ export class Steering {
         goal = pt(axis('x', b.w), axis('y', b.h))
         this.last = target
       }
-      if (!s.autoMovement || dist(goal, head) > 12) {
-        const next = this.follow(head, goal, amount)
-        if (!s.walls) return next
-        const safe = bounded(next, b)
-        if (dist(head, safe) > 0.01 || !s.autoMovement) return safe
-      }
+      return this.follow(head, goal, dt)
     }
     if (!s.autoMovement) return head
+    const amount = dt * speeds[s.autoSpeed]
     if (s.walls) {
       const v = polar(this.angle)
       const away = (x: number, span: number) =>

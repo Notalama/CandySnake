@@ -199,11 +199,35 @@ export function guide(path: Point[]) {
   const candies: Candy[] = anchors
     .slice(2)
     .map((p, i) => ({ ...p, kind: [0, 1, 3, 4, 5][i % 5], born: -1 }))
-  // Leave a gap for the starting tail, avoiding ambiguous double targets.
-  return {
-    candies,
-    path: resample(loop, 5),
-    gapAllowance: Math.max(1, Math.floor(candies.length * 0.11)),
+  return { candies, path: resample(loop, 5) }
+}
+
+// Mark only points swept by the head. The tail, including the initial short
+// section of the outline, never earns progress on its own.
+export class Trace {
+  private missing: Set<Point>
+  constructor(readonly path: Point[]) {
+    this.missing = new Set(path)
+  }
+  visit(a: Point, b: Point, radius: number) {
+    const left = Math.min(a.x, b.x) - radius, right = Math.max(a.x, b.x) + radius
+    const top = Math.min(a.y, b.y) - radius, bottom = Math.max(a.y, b.y) + radius
+    for (const p of this.missing) {
+      if (p.x < left || p.x > right || p.y < top || p.y > bottom) continue
+      if (dist(nearestOn(p, a, b), p) <= radius) this.missing.delete(p)
+    }
+  }
+  get done() {
+    return this.missing.size === 0
+  }
+  // Point into the gap, clear of the face at its leading edge.
+  get hint() {
+    const first = this.missing.values().next().value
+    if (!first) return
+    for (const p of this.missing) {
+      if (dist(p, first) >= 35) return p
+    }
+    return first
   }
 }
 

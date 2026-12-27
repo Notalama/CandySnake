@@ -38,6 +38,7 @@ export function connect(
   isPaused: () => boolean,
   open: () => void,
   nudge: () => boolean,
+  onPress: () => void,
 ) {
   const pointer = new Pointer()
   const stitch = document.querySelector<HTMLElement>('#stitch')!
@@ -53,8 +54,10 @@ export function connect(
     const r = stitch.getBoundingClientRect()
     const corner =
       Math.hypot(e.clientX - r.x - r.width / 2, e.clientY - r.y - r.height / 2) < r.width * 0.64
-    if (pointer.down(e.pointerId, position(e), corner, performance.now()))
+    if (pointer.down(e.pointerId, position(e), corner, performance.now())) {
+      onPress()
       canvas.setPointerCapture(e.pointerId)
+    }
   }
   canvas.onpointermove = (e) => pointer.move(e.pointerId, position(e))
   canvas.onpointerup =

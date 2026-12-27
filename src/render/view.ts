@@ -66,6 +66,10 @@ class Archive {
 
 export class View extends Stage {
   private faces = [new Face()]
+  private hint = new T.Mesh(
+    new T.RingGeometry(12, 19, 40),
+    new T.MeshBasicMaterial({ color: '#ea805e', depthTest: false, transparent: true }),
+  )
   private body = new Body()
   private ghost = new Body(true)
   private melting?: { trail: Parameters<Body['update']>[0]; life: number }
@@ -88,6 +92,8 @@ export class View extends Stage {
     private game: Game,
   ) {
     super(canvas)
+    this.hint.renderOrder = 10
+    this.world.add(this.hint)
     this.ghost.group.visible = false
     this.world.add(this.ghost.group, this.body.group, this.faces[0].root)
     game.onBurst = (p, n) => this.burst(p, n)
@@ -161,7 +167,7 @@ export class View extends Stage {
       face.root.visible = i < shifts.length
       if (!face.root.visible) continue
       face.root.position.set(head.x + shifts[i].x, -head.y - shifts[i].y, 0)
-      face.root.scale.setScalar(g.free ? 1.045 : g.coverage ? 0.79 : 0.72)
+      face.root.scale.setScalar(g.faceScale)
       face.pose(t, g.look, g.joy, g.tilt, reduced)
     }
     for (const [p, obj] of this.sweets)
@@ -183,6 +189,13 @@ export class View extends Stage {
       e.obj.scale.setScalar(e.size * (0.25 + 0.75 * e.life))
       return true
     })
+    // Even a gap hidden under the starting tail should be easy to find.
+    const missed = !g.candies.length && g.trace?.hint
+    this.hint.visible = !!missed
+    if (missed) {
+      this.hint.position.set(missed.x, -missed.y, 0)
+      this.hint.scale.setScalar(1 + 0.15 * Math.sin(t * 5))
+    }
     // In drawings the closest sweet is a touch larger, a wordless "this way".
     let closest: Point | undefined
     if (!g.free)

@@ -229,14 +229,17 @@ try {
   await frame()
   await page.evaluate(() => {
     const g = window.toy.game
-    for (const c of [...g.candies]) {
-      for (
-        let i = 0;
-        i < 350 && !g.celebration && Math.hypot(c.x - g.trail.head.x, c.y - g.trail.head.y) > 4;
-        i++
-      )
-        g.tick(1 / 120, c)
-    }
+    const path = g.trace.path
+    for (let i = 24; i < path.length; i++) g.tick(1 / 120, path[i])
+  })
+  assert.equal(await page.evaluate(() => window.toy.game.candies.length), 0)
+  assert.equal(await page.evaluate(() => window.toy.game.celebration), 0)
+  await frame()
+  assert.ok(await page.evaluate(() => window.toy.view.hint.visible))
+  await shot('last-gap')
+  await page.evaluate(() => {
+    const g = window.toy.game
+    for (const p of g.trace.path.slice(0, 24)) g.tick(1 / 120, p)
   })
   await page.waitForFunction(() => window.toy.game.celebration > 0)
   await frame()

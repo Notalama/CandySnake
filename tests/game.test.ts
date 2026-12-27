@@ -39,6 +39,32 @@ describe('movement', () => {
       expect(g.trail.head).toEqual(arrived)
     }
   })
+  it('catches a fresh press smoothly, then tracks slow and fast drags without lag', () => {
+    const g = game({ selfCollision: 'overlap' })
+    const goal = pt(-500, 300)
+    const start = g.trail.head
+    g.tick(1 / 120, goal)
+    expect(dist(start, g.trail.head)).toBeGreaterThan(10)
+    expect(dist(start, g.trail.head)).toBeLessThan(30)
+    run(g, 0.3, goal)
+    expect(g.trail.head).toEqual(goal)
+    for (const p of [pt(-499.5, 300), pt(-440, 240), pt(-300, 200), pt(-385, 245)]) {
+      g.tick(1 / 120, p)
+      expect(g.trail.head).toEqual(p)
+    }
+    const last = g.trail.head
+    g.tick(1 / 120, null)
+    g.tick(1 / 120, pt(500, 0))
+    expect(dist(g.trail.head, last)).toBeLessThan(30)
+  })
+  it('lets a drag take control even at the slowest automatic speed', () => {
+    const g = game({ autoMovement: true, autoSpeed: 'verySlow' })
+    run(g, 0.25, pt(-350, 0))
+    expect(g.trail.head).toEqual(pt(-350, 0))
+    const { distance } = g.trail
+    run(g, 1)
+    expect(g.trail.distance - distance).toBeCloseTo(74)
+  })
   it('replays identically from 30 through 120 Hz', () => {
     const games = [30, 60, 120].map((hz) => {
       const g = game()
@@ -106,6 +132,16 @@ describe('movement', () => {
 })
 
 describe('sweets, tail and crossings', () => {
+  it('does not skip sweets between fast pointer samples', () => {
+    const g = game({ selfCollision: 'overlap' })
+    g.tick(1 / 120, g.trail.head)
+    g.candies = [235, 390].map((x, kind) => ({ x, y: 20, born: 0, kind }))
+    const eaten = vi.fn()
+    g.onSound = eaten
+    g.tick(1 / 120, pt(520, 20))
+    expect(eaten).toHaveBeenCalledTimes(2)
+    expect(g.trail.head).toEqual(pt(520, 20))
+  })
   it('collects, grows from traveled distance and respawns clear of the body', () => {
     const g = game(),
       before = g.trail.length
@@ -215,7 +251,7 @@ describe('boundaries', () => {
   })
   it('continues in automatic mode and turns away from every wall', () => {
     const g = game({ autoMovement: true, autoSpeed: 'fast' })
-    run(g, 0.45, pt(470, 20))
+    run(g, 0.45, pt(300, 20))
     const start = g.trail.head
     run(g, 0.5)
     expect(dist(g.trail.head, start)).toBeGreaterThan(95)
@@ -246,7 +282,7 @@ describe('drawing', () => {
     run(g, 1)
     expect(g.trail.length).toBe(before)
     run(g, 0.5, pt(250, 0))
-    expect(g.trail.length - before).toBeCloseTo(132)
+    expect(g.trail.length - before).toBeCloseTo(250 - 12)
     expect(g.trail.tail).toEqual(tail)
     g.apply({ ...g.settings, gameMode: 'freePlay' })
     expect(g.wraps && g.settings.autoMovement).toBe(true)
@@ -282,8 +318,15 @@ describe('drawing', () => {
     (levelIndex) => {
       const g = game({ gameMode: 'drawing', levelIndex })
       const path = guide(g.shape).path
-      for (let i = 24; i < path.length && !g.celebration; i += 9)
-        reach(g, pt(path[i].x + 18, path[i].y - 14))
+      const total = g.candies.length
+      let eaten = 0
+      g.onSound = (complete) => { if (!complete) eaten++ }
+      for (let i = 24; i < path.length + 24 && !g.celebration; i += 9) {
+        const p = path[i % path.length]
+        run(g, 1 / 30, pt(p.x + 18, p.y - 14))
+      }
+      expect(eaten).toBe(total)
+      expect(g.trace?.done).toBe(true)
       expect(g.celebration).toBeGreaterThan(2)
       expect(g.candies).toHaveLength(0)
       run(g, 3)
@@ -293,11 +336,46 @@ describe('drawing', () => {
       expect(g.trail.head).toEqual(start)
     },
   )
-  it('accepts out-of-order pickups and fills the last gap', () => {
+  it('keeps the final candy and waits for the head to trace the gap under the tail', () => {
     const g = game({ gameMode: 'drawing' })
-    const candies = g.candies.slice(1).reverse()
-    for (const p of candies) if (!g.celebration) reach(g, p)
+    const candies = [...g.candies]
+    for (const p of candies.slice(0, -1)) reach(g, p)
+    expect(g.candies).toEqual([candies.at(-1)])
+    expect(g.celebration).toBe(0)
+    reach(g, candies.at(-1)!)
+    expect(g.candies).toHaveLength(0)
+    expect(g.celebration).toBe(0)
+    expect(g.trace?.hint).toBeDefined()
+    run(g, 3)
+    expect(g.settings.levelIndex).toBe(0)
+    reach(g, g.trail.tail)
+    expect(g.celebration).toBe(0)
+    reach(g, g.trace!.path[23])
     expect(g.celebration).toBeGreaterThan(0)
+  })
+  it('allows out-of-order pickups but rejects shortcuts through the centre', () => {
+    const g = game({ gameMode: 'drawing' })
+    for (const p of g.candies.slice().reverse()) {
+      reach(g, pt())
+      reach(g, p)
+    }
+    expect(g.candies).toHaveLength(0)
+    expect(g.trace?.done).toBe(false)
+    expect(g.celebration).toBe(0)
+    g.restart()
+    expect(g.candies.length).toBeGreaterThan(0)
+    expect(g.trace?.done).toBe(false)
+  })
+  it('only takes a sweet once its centre reaches the visible head', () => {
+    const g = game({ gameMode: 'drawing' })
+    const candy = g.candies[0]
+    const path = g.trace!.path
+    const near = path.find((p) => dist(candy, p) < 65)!
+    reach(g, near)
+    expect(dist(g.trail.head, candy)).toBeGreaterThan(g.faceScale * 94)
+    expect(g.candies).toContain(candy)
+    reach(g, candy)
+    expect(g.candies).not.toContain(candy)
   })
   it('bounds live path memory and delivers stationary sections without gaps', () => {
     const g = game({ gameMode: 'drawing' })

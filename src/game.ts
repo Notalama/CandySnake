@@ -1,8 +1,8 @@
-import { bounded, initialTrail, manualSpeed, radius, spawn, Steering, sweets, type Candy } from './free'
-import { assist, confine, Coverage, guide, outlines, playgrounds } from './levels'
+import { bounded, initialTrail, margin, radius, spawn, Steering, sweets, type Candy } from './free'
+import { assist, confine, Coverage, guide, outlines, playgrounds, Trace } from './levels'
 import { clamp, dist, mix, project, pt, turn, type Board, type Point } from './math'
 import { counts, type Settings } from './settings'
-import { Trail, type Sample } from './trail'
+import { spacing, Trail, type Sample } from './trail'
 
 const toward = (from: Point, to: Point, amount: number) => {
   const d = dist(from, to) || 1
@@ -22,7 +22,7 @@ export class Game {
   tilt = 0
   celebration = 0
   revision = 0
-  private allowance = 0
+  trace?: Trace
   private lastStamp = pt()
   onBurst?: (p: Point, count: number) => void
   onTrim?: (points: Sample[]) => void
@@ -43,7 +43,14 @@ export class Game {
     return this.free && !this.settings.walls
   }
   get brush() {
-    return this.free ? radius : this.coverage ? 43 : 31
+    return this.free ? radius : this.coverage ? 35 : 25
+  }
+  get faceScale() {
+    return this.free ? 0.83 : this.coverage ? 0.64 : 0.58
+  }
+  // Keep the candy centre inside the visible face (83-unit vertical radius).
+  get pickupRadius() {
+    return 78 * this.faceScale
   }
   restart() {
     this.revision++
@@ -52,6 +59,7 @@ export class Game {
     this.wave = -200
     this.steering = new Steering()
     this.coverage = undefined
+    this.trace = undefined
     this.shape = []
     const level = this.settings.levelIndex
     if (this.free) {
@@ -68,7 +76,7 @@ export class Game {
     } else {
       this.shape = outlines[level]
       const g = guide(this.shape)
-      this.allowance = g.gapAllowance
+      this.trace = new Trace(g.path)
       this.candies = g.candies
       this.trail = new Trail(g.path.slice(0, 24), this.board)
       this.steering.angle = Math.atan2(g.path[23].y - g.path[22].y, g.path[23].x - g.path[22].x)
@@ -107,7 +115,7 @@ export class Game {
       // Fold an existing wrapped trail back in at each new wall, preserving
       // continuity instead of drawing a chord between opposite sides.
       const fold = (x: number, span: number) => {
-        const d = span - 270
+        const d = span - 2 * margin
         return d / 2 - Math.abs(((((x + d / 2) % (2 * d)) + 2 * d) % (2 * d)) - d)
       }
       return wasWrapped ? pt(fold(q.x, board.w), fold(q.y, board.h)) : bounded(q, board)
@@ -160,19 +168,32 @@ export class Game {
     const trail = this.trail,
       head = trail.head,
       before = this.steering.angle
+    if (!target) this.steering.release()
     let next = head
     if (this.free) next = this.steering.free(head, target, dt, this.board, this.settings)
     else if (target) {
       const goal = this.coverage
         ? confine(target, this.shape)
         : assist(bounded(target, this.board), this.shape)
-      next = this.steering.follow(head, goal, manualSpeed * dt)
+      next = this.steering.follow(head, goal, dt)
       next = this.coverage ? confine(next, this.shape) : bounded(next, this.board)
     }
     const moving = dist(next, head) > 0.0001
     this.tilt += (clamp(-turn(before, this.steering.angle) * 4, -0.15, 0.15) - this.tilt) * dt * 9
     this.look = mix(this.look, this.gaze(moving, target), dt * (moving ? 10 : 4))
     if (!moving) return
+    this.trace?.visit(head, next, this.pickupRadius)
+    // A fast drag can cross several sweets or a wrap seam in one frame.
+    // Keep contact checks and paint stamps as dense as the trail samples.
+    const steps = Math.ceil(dist(next, head) / spacing)
+    for (let i = 1; i <= steps && !this.celebration; i++) {
+      const p = i === steps ? next : mix(head, next, i / steps)
+      this.move(this.coverage && i < steps ? confine(p, this.shape) : p)
+    }
+    if (this.trace?.done && !this.candies.length) this.complete()
+  }
+  private move(next: Point) {
+    const trail = this.trail
     trail.move(next, !this.free)
     if (this.free && this.settings.selfCollision === 'trimTail') {
       const cut = trail.trim()
@@ -193,7 +214,7 @@ export class Game {
     const center = project(next, this.board)
     for (let i = this.candies.length - 1; i >= 0; i--) {
       const c = this.candies[i]
-      if (dist(c, center) > (this.free ? 105 : 81)) continue
+      if (dist(c, center) > this.pickupRadius) continue
       this.candies.splice(i, 1)
       this.joy = 1
       this.wave = 0
@@ -204,12 +225,11 @@ export class Game {
         this.candies.push(spawn(this.board, trail, this.candies, c.kind, this.elapsed, this.random))
       }
     }
-    if (!this.free && this.candies.length <= this.allowance) this.complete()
   }
   // Eyes follow the finger. At rest they now and then visit the closest sweet.
   private gaze(moving: boolean, target: Point | null) {
     const head = project(this.trail.head, this.board)
-    if (moving) {
+    if (moving || target) {
       if (target && !this.wraps && dist(target, head) > 30) return toward(head, target, 1)
       return pt(Math.cos(this.steering.angle), Math.sin(this.steering.angle))
     }
@@ -224,16 +244,14 @@ export class Game {
     this.celebration = 2.8
     this.joy = 0.7
     this.onSound?.(true)
-    if (!this.coverage) {
-      // Close small gaps and present the clean toy outline with its face
-      // beside the last collected candy, even for out-of-order tracing.
-      const path = guide(this.shape).path
+    if (this.trace) {
+      // Present the clean outline only after every section has been traced.
+      const path = this.trace.path
       const end = path.reduce((best, p) =>
         dist(p, this.trail.head) < dist(best, this.trail.head) ? p : best,
       )
       const i = path.indexOf(end)
       this.trail = new Trail([...path.slice(i), ...path.slice(0, i + 1)], this.board)
-      this.candies = []
       this.revision++
     }
     for (let i = 0; i < 5; i++) this.onBurst?.(this.shape[Math.floor((i * this.shape.length) / 5)], 6)
