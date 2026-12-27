@@ -1,0 +1,52 @@
+export interface Settings {
+  gameMode: 'freePlay' | 'color' | 'drawing'
+  autoMovement: boolean
+  walls: boolean
+  autoSpeed: 'verySlow' | 'slow' | 'medium' | 'fast'
+  selfCollision: 'trimTail' | 'overlap'
+  soundEffects: boolean
+  language: 'uk' | 'en'
+  levelIndex: number
+}
+
+export const defaults: Settings = {
+  gameMode: 'freePlay',
+  autoMovement: false,
+  walls: true,
+  autoSpeed: 'slow',
+  selfCollision: 'trimTail',
+  soundEffects: false,
+  language: 'uk',
+  levelIndex: 0,
+}
+export const speeds = { verySlow: 74, slow: 118, medium: 173, fast: 230 }
+export const counts = { freePlay: 1, color: 6, drawing: 12 }
+const key = 'candy-snake'
+
+export function readSettings(): Settings {
+  try {
+    const { version, data: s } = JSON.parse(localStorage.getItem(key) || '{}')
+    if (
+      version === 1 &&
+      Object.hasOwn(counts, s.gameMode) &&
+      Object.hasOwn(speeds, s.autoSpeed) &&
+      ['uk', 'en'].includes(s.language) &&
+      ['trimTail', 'overlap'].includes(s.selfCollision) &&
+      [s.walls, s.soundEffects, s.autoMovement].every((x) => typeof x === 'boolean') &&
+      Number.isInteger(s.levelIndex) &&
+      s.levelIndex >= 0 &&
+      s.levelIndex < counts[s.gameMode as Settings['gameMode']]
+    )
+      return s
+  } catch {
+    /* Private browsing or corrupt data. */
+  }
+  return { ...defaults }
+}
+export function saveSettings(data: Settings) {
+  try {
+    localStorage.setItem(key, JSON.stringify({ version: 1, data }))
+  } catch {
+    /* The live preferences still work for this session. */
+  }
+}

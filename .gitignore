@@ -1,0 +1,35 @@
+node_modules/
+dist/
+.tools/
+screenshots/
+.vite/
+
+# Test and build artifacts
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+*.log
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.local
+.npmrc
+.aws/
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+secrets*.json
+
+# Editor and system files
+.claude/
+.cursor/
+.codex/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

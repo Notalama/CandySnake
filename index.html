@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffd6c8" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Candy Snake" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icons/apple.png" />
+    <link rel="icon" href="./icons/icon-192.png" />
+    <title>Candy Snake</title>
+  </head>
+  <body>
+    <main>
+      <canvas id="mat" aria-hidden="true"></canvas>
+      <canvas id="play" aria-label="Candy Snake"></canvas>
+      <div id="stitch" aria-hidden="true">
+        <svg viewBox="0 0 48 48" fill="none">
+          <circle class="progress" cx="24" cy="24" r="22" pathLength="1" />
+          <g class="flower">
+            <circle cx="24" cy="15.5" r="5.6" />
+            <circle cx="32.1" cy="21.4" r="5.6" />
+            <circle cx="29" cy="30.9" r="5.6" />
+            <circle cx="19" cy="30.9" r="5.6" />
+            <circle cx="15.9" cy="21.4" r="5.6" />
+          </g>
+          <circle class="heart" cx="24" cy="24" r="3.6" />
+        </svg>
+      </div>
+    </main>
+    <dialog></dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
