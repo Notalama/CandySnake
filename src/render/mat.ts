@@ -108,6 +108,36 @@ export function paint(canvas: HTMLCanvasElement, game: Game) {
     c.restore()
   }
   c.restore()
+  if (game.strokes) {
+    c.lineCap = c.lineJoin = 'round'
+    game.strokes.forEach((stroke, i) => {
+      const done = game.celebration > 0 || i < game.strokeIndex
+      const active = !done && i === game.strokeIndex
+      c.beginPath()
+      for (const p of stroke) c.lineTo(p.x, p.y)
+      if (done) {
+        c.strokeStyle = '#509c75'
+        c.lineWidth = game.brush * 2
+        c.stroke()
+        c.strokeStyle = '#83e5a4'
+        c.lineWidth = game.brush * 1.75
+        c.stroke()
+        c.strokeStyle = '#b4f2b9'
+        c.lineWidth = game.brush * 0.75
+        c.stroke()
+      } else {
+        c.strokeStyle = active ? '#ffdfa1' : '#edd9bf'
+        c.lineWidth = 36
+        c.stroke()
+        c.strokeStyle = active ? '#bb784a' : '#c8a687'
+        c.lineWidth = 8
+        c.setLineDash([1, 20])
+        c.stroke()
+        c.setLineDash([])
+      }
+    })
+    return
+  }
   if (game.free || game.celebration) return
   const color = palettes[game.settings.levelIndex % palettes.length]
   if (game.coverage) {

@@ -1,5 +1,15 @@
+import { alphabet } from './alphabet'
+import { outlines, playgrounds } from './levels'
+
+export const counts = {
+  freePlay: 1,
+  color: playgrounds.length,
+  drawing: outlines.length,
+  alphabet: alphabet.length,
+}
+
 export interface Settings {
-  gameMode: 'freePlay' | 'color' | 'drawing'
+  gameMode: keyof typeof counts
   autoMovement: boolean
   walls: boolean
   autoSpeed: 'verySlow' | 'slow' | 'medium' | 'fast'
@@ -20,7 +30,6 @@ export const defaults: Settings = {
   levelIndex: 0,
 }
 export const speeds = { verySlow: 74, slow: 118, medium: 173, fast: 230 }
-export const counts = { freePlay: 1, color: 6, drawing: 12 }
 const key = 'candy-snake'
 
 export function readSettings(): Settings {

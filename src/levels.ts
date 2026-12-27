@@ -170,10 +170,10 @@ export function inside(p: Point, path: Point[]) {
   }
   return yes
 }
-export function nearest(p: Point, path: Point[]) {
+export function nearest(p: Point, path: Point[], closed = true) {
   let best = path[0],
     min = Infinity
-  for (let i = 0; i < path.length; i++) {
+  for (let i = 0; i < (closed ? path.length : path.length - 1); i++) {
     const q = nearestOn(p, path[i], path[(i + 1) % path.length])
     const d = dist(q, p)
     if (d < min) {
@@ -186,20 +186,39 @@ export function nearest(p: Point, path: Point[]) {
 export function confine(p: Point, path: Point[]) {
   return inside(p, path) ? p : nearest(p, path)
 }
-export function assist(p: Point, path: Point[]) {
-  const guide = nearest(p, path)
+export function assist(p: Point, path: Point[], closed = true) {
+  const guide = nearest(p, path, closed)
   const d = dist(p, guide)
   return mix(p, guide, Math.max(0, 1 - d / 86) ** 1.3)
 }
-export function guide(path: Point[]) {
-  const loop = [...path, path[0]]
-  const perimeter = path.reduce((d, p, i) => d + dist(p, loop[i + 1]), 0)
-  const n = Math.round(perimeter / 119)
-  const anchors = resample(loop, perimeter / n).slice(0, n)
-  const candies: Candy[] = anchors
-    .slice(2)
-    .map((p, i) => ({ ...p, kind: [0, 1, 3, 4, 5][i % 5], born: -1 }))
-  return { candies, path: resample(loop, 5) }
+export function guide(path: Point[], closed = true) {
+  const route = closed ? [...path, path[0]] : path
+  const length = route.reduce((d, p, i) => i ? d + dist(p, route[i - 1]) : 0, 0)
+  const n = Math.max(1, Math.round(length / 119))
+  const anchors = resample(route, length / n).slice(closed ? 2 : 1, n)
+  const end = route.at(-1)!
+  if (!closed) {
+    // Keep sweets on the corners of printed strokes. Two close anchors
+    // on opposite sides of the apex of A would otherwise overlap.
+    const corners = path.filter((p, i) => {
+      if (i === 0 || i === path.length - 1) return false
+      const a = path[i - 1], b = path[i + 1]
+      const dot = (p.x - a.x) * (b.x - p.x) + (p.y - a.y) * (b.y - p.y)
+      return dot < dist(a, p) * dist(b, p) * 0.75
+    })
+    if (dist(end, route[0]) > 65) corners.push(end)
+    for (const corner of corners) {
+      for (let i = anchors.length - 1; i >= 0; i--)
+        if (dist(anchors[i], corner) < 85) anchors.splice(i, 1)
+      anchors.push(corner)
+    }
+  }
+  const candies: Candy[] = anchors.map((p, i) => ({
+    ...p, kind: [0, 1, 3, 4, 5][i % 5], born: -1,
+  }))
+  const samples = resample(route, 5)
+  if (!closed && dist(samples.at(-1)!, end) > 0.01) samples.push(end)
+  return { candies, path: samples }
 }
 
 // Mark only points swept by the head. The tail, including the initial short

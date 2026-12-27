@@ -32,7 +32,7 @@ The default language is Ukrainian; switch to English under **Мова**. Setting
 - **Замалюй поле / Color the Playground:** Paint six different silhouettes with a growing, anchored snake. Only newly covered area counts. Filling about 81% of the reachable area completes the picture.
 - **Малюй цукерками / Candy Drawing:** Follow the dotted sweets through twelve outlines: circle, oval, triangle, square, heart, star, cloud, apple, fish, flower, butterfly and bunny. The closest sweet is slightly larger as a wordless hint. Order doesn't matter. Sweep the head over every sweet and the entire dotted path, including the starting tail. A coral ring marks any remaining gap after the last sweet. The finished outline appears for about three seconds before the next level starts.
 
-Both drawing modes use manual movement, safe edges and overlap without changing the Free Play controls. **Choose Level** shows all unlocked shapes for the selected drawing mode. Progress cycles back to the first shape. Short synthesized sound effects are optional and off by default.
+The guided modes use manual movement, safe edges and overlap without changing the Free Play controls. **Choose Level** shows all unlocked shapes for the selected drawing mode. Progress cycles back to the first shape. Short synthesized sound effects are optional and off by default.
 
 ## Static hosting and iPad
 
@@ -60,3 +60,13 @@ Alternatively, use `CHROME=/path/to/chrome npm run test:browser` for an existing
 - `src/render/` contains the orthographic scene, swept tube, vinyl character, procedural candy models, contact shadows and painted mat. A shader orders crossings by path distance. Free Play caps the live length at 12,000 units. Very long drawings bake older stationary tube sections into a fixed 1,536² layer, keeping a CPU copy for context restoration. Overlapping shadows keep only the strongest value, so retraced lines never darken. Pixel ratio is capped at 2 with a total pixel budget and reduces on sustained slow frames; if that does not help (for example, Low Power Mode caps the display at 30 FPS), full sharpness returns. Idle rendering is throttled. Reduced-motion preferences suppress decorative movement and particles.
 - `src/input.ts`, `drawer.ts`, `settings.ts` and `localization.ts` handle input, the modal draft, versioned preferences and translations. Backgrounding or losing WebGL clears the pointer and pauses simulation.
 - Use a modern browser with WebGL 2, Pointer Events and native dialogs (target Safari 16+). System edge gestures, Home indicator gestures and browser chrome are controlled by iPadOS. A browser emulator cannot validate real-device palm rejection, Safari toolbar changes, standalone installation, GPU memory pressure, thermal performance or sustained frame rate. Check these on the intended iPad in both orientations and Split View.
+
+### Ukrainian Letters
+
+Choose **Вивчай літери / Ukrainian Letters** to trace 33 printed capitals. The language setting changes the menu language. The alphabet stays Ukrainian. Follow the sweets on the highlighted stroke. When a stroke turns green, lift your finger and start again at the snake's new position. Other strokes stay visible as pale guides. A coral ring indicates a missed section. Letters advance after every stroke has been traced, then cycle from Я to А.
+
+### Adding levels
+
+- Add a closed outline to `outlines` or a filled shape to `playgrounds` in `src/levels.ts`. The shape closes automatically. Keep it within ±360 units of the centre and make sure the starting position fits. Recheck the coverage test for new filled shapes.
+- For printed characters, `src/alphabet.ts` maps each label to an ordered list of separate strokes. Use `line(x1, y1, x2, y2, ...)` for corners and `arc(cx, cy, rx, ry, startDegrees, endDegrees)` for curves. Positive y goes down. Each new stroke lifts the pen. Only close a loop by explicitly returning to its starting point.
+- Counts and picker previews derive from these lists. Keep the order stable for saved level indices. A new task with different win conditions still needs its own simulation rules, menu entry, translations and tests.

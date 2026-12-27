@@ -58,6 +58,7 @@ const interrupt = () => {
   input.pointer.clear()
   last = 0
 }
+game.onStroke = () => input.pointer.clear()
 game.onAdvance = (s) => {
   input.pointer.clear()
   saveSettings(s)

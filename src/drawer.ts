@@ -1,3 +1,4 @@
+import { alphabet } from './alphabet'
 import { outlines, palettes, playgrounds } from './levels'
 import { languages, text } from './localization'
 import { counts, defaults, speeds, type Settings } from './settings'
@@ -6,6 +7,7 @@ const icons = {
   freePlay: '<path d="M4 15c-3 7 12 7 8 0S9 6 14 7"/><circle cx="17" cy="8" r="4"/>',
   color: '<path d="M4 15 15 4q2-2 4 0t0 4L8 19l-6 2Z M13 6l5 5M4 15l5 5"/>',
   drawing: '<circle cx="12" cy="12" r="6"/><path d="m7 9-5-3v12l5-3m10 0 5 3V6l-5 3M9 17l6-10"/>',
+  alphabet: '<path d="M4 20 12 4l8 16M7 14h10"/>',
   restart: '<path d="M4 11a8 8 0 1 1 2 7M4 5v6h6"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
   back: '<path d="m15 5-7 7 7 7"/>',
@@ -113,15 +115,21 @@ export class Drawer {
         )
         .join('')}</div></fieldset>`
     const list = d.gameMode === 'color' ? playgrounds : outlines
-    const preview = (i: number) => `<svg class="preview" viewBox="-450 -450 900 900" aria-hidden="true">
-      <polygon points="${list[i].map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}" stroke="${palettes[i % 6]}"
-        stroke-width="69" fill="${d.gameMode === 'color' ? palettes[i % 6] : 'none'}"/></svg>`
-    const picker = `<div class="levels">${list
-      .map(
-        (_, i) =>
-          `<button data-action="level" data-value="${i}" aria-label="${l.level} ${i + 1}" aria-pressed="${d.levelIndex === i}">${preview(i)}</button>`,
-      )
-      .join('')}</div>`
+    const preview = (i: number) => {
+      const paths = d.gameMode === 'alphabet' ? alphabet[i].strokes : [list[i]]
+      const tag = d.gameMode === 'alphabet' ? 'polyline' : 'polygon'
+      const color = d.gameMode === 'alphabet' ? '#488f7b' : palettes[i % palettes.length]
+      const fill = d.gameMode === 'color' ? color : 'none'
+      const strokes = paths.map(path => {
+        const points = path.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
+        return `<${tag} points="${points}" fill="${fill}" stroke="${color}" stroke-width="69"/>`
+      })
+      return `<svg class="preview" viewBox="-450 -450 900 900" aria-hidden="true">${strokes.join('')}</svg>`
+    }
+    const picker = () => `<div class="levels">${Array.from({ length: counts[d.gameMode] }, (_, i) => {
+      const label = d.gameMode === 'alphabet' ? alphabet[i].label : i + 1
+      return `<button data-action="level" data-value="${i}" aria-label="${l.level} ${label}" aria-pressed="${d.levelIndex === i}">${preview(i)}</button>`
+    }).join('')}</div>`
     const options = `
       <fieldset><legend>${l.mode}</legend><div class="modes">${keys(counts)
         .map(
@@ -148,7 +156,7 @@ export class Drawer {
       <header>${this.levels ? `<button aria-label="${l.back}" data-action="back">${icon('back')}</button>` : ''}
       <h1 id="title">${this.levels ? l.levels : l.settings}</h1>
       <button aria-label="${l.close}" data-action="close">${icon('close')}</button></header>
-      <section>${this.levels ? picker : options}</section>
+      <section>${this.levels ? picker() : options}</section>
       <footer><button data-action="save">${icon('check')}${l.save}</button></footer>
     </article>`
     this.dialog.querySelector('section')!.scrollTop = this.levels ? 0 : scroll

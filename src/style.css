@@ -191,6 +191,9 @@ legend {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
+.modes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .modes button,
 .levels button {
   background: var(--sand);

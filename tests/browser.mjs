@@ -272,6 +272,30 @@ try {
   assert.equal(await page.evaluate(() => window.toy.game.settings.language), 'uk')
   assert.ok(await page.evaluate(() => window.toy.game.trail.length < 130))
   await open()
+  await click('gameMode', 'alphabet')
+  await click('levels')
+  assert.equal(await page.locator('[data-action=level]').count(), 33)
+  await shot('alphabet')
+  await click('level', '0')
+  await click('save')
+  await frame()
+  await shot('letter-first')
+  const traceStroke = () => page.evaluate(() => {
+    const g = window.toy.game, index = g.strokeIndex
+    for (const p of g.trace.path) {
+      if (g.celebration || g.strokeIndex !== index) break
+      g.tick(1 / 120, p)
+    }
+  })
+  await traceStroke()
+  await frame()
+  assert.equal(await page.evaluate(() => window.toy.game.strokeIndex), 1)
+  await shot('letter-crossbar')
+  await traceStroke()
+  await frame()
+  assert.ok(await page.evaluate(() => window.toy.game.celebration > 0))
+  await shot('letter-complete')
+  await open()
   await click('restore')
   await click('save')
   assert.equal(await page.evaluate(() => window.toy.game.settings.gameMode), 'freePlay')

@@ -1,3 +1,4 @@
+import { alphabet } from './alphabet'
 import { bounded, initialTrail, margin, radius, spawn, Steering, sweets, type Candy } from './free'
 import { assist, confine, Coverage, guide, outlines, playgrounds, Trace } from './levels'
 import { clamp, dist, mix, project, pt, turn, type Board, type Point } from './math'
@@ -23,6 +24,11 @@ export class Game {
   celebration = 0
   revision = 0
   trace?: Trace
+  strokeIndex = 0
+  get strokes() {
+    return this.settings.gameMode === 'alphabet' ? alphabet[this.settings.levelIndex].strokes : undefined
+  }
+  onStroke?: () => void
   private lastStamp = pt()
   onBurst?: (p: Point, count: number) => void
   onTrim?: (points: Sample[]) => void
@@ -60,6 +66,7 @@ export class Game {
     this.steering = new Steering()
     this.coverage = undefined
     this.trace = undefined
+    this.strokeIndex = 0
     this.shape = []
     const level = this.settings.levelIndex
     if (this.free) {
@@ -73,6 +80,8 @@ export class Game {
       for (const p of this.trail.points) this.coverage.paint(p, this.brush)
       this.lastStamp = this.trail.head
       this.steering.angle = 0
+    } else if (this.strokes) {
+      this.beginStroke(this.strokes[0])
     } else {
       this.shape = outlines[level]
       const g = guide(this.shape)
@@ -82,6 +91,14 @@ export class Game {
       this.steering.angle = Math.atan2(g.path[23].y - g.path[22].y, g.path[23].x - g.path[22].x)
     }
     this.trail.onArchive = (points) => this.onArchive?.(points)
+  }
+  private beginStroke(points: Point[]) {
+    this.shape = points
+    const g = guide(points, false)
+    this.trace = new Trace(g.path)
+    this.candies = g.candies
+    this.steering = new Steering()
+    this.trail = new Trail([points[0]], this.board)
   }
   apply(next: Settings) {
     const old = this.settings
@@ -174,7 +191,7 @@ export class Game {
     else if (target) {
       const goal = this.coverage
         ? confine(target, this.shape)
-        : assist(bounded(target, this.board), this.shape)
+        : assist(bounded(target, this.board), this.shape, !this.strokes)
       next = this.steering.follow(head, goal, dt)
       next = this.coverage ? confine(next, this.shape) : bounded(next, this.board)
     }
@@ -190,7 +207,16 @@ export class Game {
       const p = i === steps ? next : mix(head, next, i / steps)
       this.move(this.coverage && i < steps ? confine(p, this.shape) : p)
     }
-    if (this.trace?.done && !this.candies.length) this.complete()
+    if (this.trace?.done && !this.candies.length) {
+      const nextStroke = this.strokes?.[this.strokeIndex + 1]
+      if (nextStroke) {
+        this.strokeIndex++
+        this.beginStroke(nextStroke)
+        this.trail.onArchive = (points) => this.onArchive?.(points)
+        this.revision++
+        this.onStroke?.()
+      } else this.complete()
+    }
   }
   private move(next: Point) {
     const trail = this.trail
@@ -244,7 +270,11 @@ export class Game {
     this.celebration = 2.8
     this.joy = 0.7
     this.onSound?.(true)
-    if (this.trace) {
+    if (this.strokes) {
+      // The mat holds the separate finished strokes, without connecting lines.
+      this.trail = new Trail([this.trail.head], this.board)
+      this.revision++
+    } else if (this.trace) {
       // Present the clean outline only after every section has been traced.
       const path = this.trace.path
       const end = path.reduce((best, p) =>
