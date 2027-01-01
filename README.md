@@ -46,9 +46,9 @@ Open **Повороти змійки / Snake Turns** and save to switch without 
 
 Under **Графіка / Graphics**, choose **Покращена / Enhanced** (default) for stronger studio lighting, glossy highlights and a woven mat, or **Класична / Classic** for the lighter shading. Both use the same touch controls, rounded body and crossing shadows. Switching profiles preserves the current drawing.
 
-### Ukrainian Letters
+### Letters
 
-Choose **Вивчай літери / Ukrainian Letters** to trace 33 printed capitals. A cartoon illustration and Ukrainian word for each letter appear beside the guide. The language setting changes the menu language. The alphabet stays Ukrainian. Follow the sweets on the highlighted stroke. When a stroke turns green, lift your finger and start again at the snake's new position. Other strokes stay visible as pale guides. A coral ring indicates a missed section. Letters advance after every stroke has been traced, then cycle from Я to А.
+In **Вивчай літери / Learn Letters**, choose **Абетка / Alphabet** to trace 33 Ukrainian capitals (А–Я, default) or 26 Latin capitals (A–Z). Each letter has a picture and a Ukrainian or English example word with the letter highlighted. The menu language is independent of the alphabet. Switching alphabets starts at the first letter unless you choose a different one before saving. Follow the sweets on the highlighted stroke. When a stroke turns green, lift your finger and start again at the snake's new position. Other strokes stay visible as pale guides. A coral ring indicates a missed section. Letters advance after every stroke has been traced, then cycle from Я to А or Z to A.
 
 ## Static hosting and iPad
 

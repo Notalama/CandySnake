@@ -1653,7 +1653,7 @@ type LetterCard = {
 }
 
 // 33 kid-friendly Ukrainian alphabet illustrations (reusing 13 existing outline arts).
-export const alphabetArt: Record<string, LetterCard> = {
+const ukrainianArt: Record<string, LetterCard> = {
   А: {
     word: 'АНАНАС',
     highlight: 0,
@@ -2168,6 +2168,124 @@ export const alphabetArt: Record<string, LetterCard> = {
   },
   Я: { word: 'ЯБЛУКО', highlight: 0, draw: fromOutline(7) },
 }
+
+// English examples for the Latin alphabet share the existing toy artwork.
+const picture = (word: string, index: number): LetterCard => ({
+  word,
+  highlight: 0,
+  draw: fromOutline(index),
+})
+
+const latinArt: Record<string, LetterCard> = {
+  A: picture('APPLE', 7),
+  B: picture('BEAR', 28),
+  C: picture('CAT', 27),
+  D: picture('DUCK', 29),
+  E: picture('ELEPHANT', 48),
+  F: picture('FISH', 8),
+  G: picture('GUITAR', 99),
+  H: picture('HOUSE', 15),
+  I: { ...ukrainianArt.І, word: 'IGLOO' },
+  J: picture('JEWEL', 12),
+  K: picture('KITE', 100),
+  L: picture('LION', 70),
+  M: picture('MOON', 14),
+  N: {
+    word: 'NEST',
+    highlight: 0,
+    draw(c) {
+      oval(c, 0, 34, 302, 137, '#985436')
+      for (const x of [-145, 140, 0]) {
+        oval(c, x, -55, 86, 124, grad(c, -25, -45, 170, '#d4fafb', '#67c7d3'), x / 470)
+        for (const y of [-110, -64, -40]) dot(c, x + 26 * Math.sin(y), y, 10, '#4499ae')
+      }
+      oval(c, 0, 100, 301, 144, vgrad(c, -30, 240, '#f2b154', '#ac5d35'))
+      for (let i = -2; i <= 2; i++) {
+        const x = i * 102
+        strokeLine(c, [[x - 72, 40], [x + 50, 85]], '#d7833d', 22)
+        strokeLine(c, [[x - 46, 148], [x + 49, 113]], '#ffc46a', 18)
+      }
+    },
+  },
+  O: picture('OWL', 64),
+  P: picture('PENGUIN', 50),
+  Q: {
+    word: 'QUEEN',
+    highlight: 0,
+    draw(c) {
+      oval(c, 0, 70, 254, 231, '#9a533f')
+      oval(c, 0, 76, 189, 176, '#ffd2a1')
+      for (const side of [-1, 1]) {
+        oval(c, side * 118, -44, 146, 70, '#b66742', side * 0.6)
+        dot(c, side * 198, 153, 26, '#ffdc62')
+      }
+      face(c, 0, 112, 1.14)
+      c.translate(0, -159)
+      c.scale(0.57, 0.5)
+      fromOutline(16)(c)
+    },
+  },
+  R: picture('ROCKET', 25),
+  S: picture('SUN', 89),
+  T: picture('TURTLE', 31),
+  U: picture('UMBRELLA', 91),
+  V: {
+    word: 'VOLCANO',
+    highlight: 0,
+    draw(c) {
+      for (const [x, y, r] of [[-88, -229, 54], [78, -258, 67], [0, -208, 72]])
+        dot(c, x, y, r, '#b5a3bc')
+      oval(c, 0, 216, 324, 46, '#8ac879')
+      fillPoly(c, [[-310, 211], [-113, -119], [100, -119], [302, 211]], '#ae6b54')
+      fillPoly(c, [[-178, -9], [-113, -128], [100, -128], [196, 30], [66, -43], [11, 40], [-57, -37]], '#fa5f34')
+      oval(c, -5, -120, 107, 25, '#ffce4b')
+      for (const x of [-164, 162]) dot(c, x, -167, 22, '#ff8344')
+      face(c, 0, 116, 0.88)
+    },
+  },
+  W: picture('WHALE', 30),
+  X: {
+    word: 'XYLOPHONE',
+    highlight: 0,
+    draw(c) {
+      for (const y of [-58, 90]) strokeLine(c, [[-300, y], [300, y]], '#925436', 31)
+      const colors = ['#ef6063', '#ff9843', '#ffd548', '#79d271', '#59bce6', '#9779da']
+      colors.forEach((color, i) => {
+        const x = -240 + i * 96, h = 189 - 17 * i
+        strokeLine(c, [[x, 20 - h], [x, 20 + h]], color, 83)
+        for (const y of [-58, 90]) dot(c, x, y, 12, '#fff6cf')
+      })
+      strokeLine(c, [[-203, -273], [202, -167]], '#aa6844', 24)
+      dot(c, 203, -167, 53, '#db5480')
+      shine(c, 184, -186, 15, 9)
+    },
+  },
+  Y: { ...ukrainianArt.Й, word: 'YOGURT' },
+  Z: {
+    word: 'ZEBRA',
+    highlight: 0,
+    draw(c) {
+      const ink = '#423d54'
+      for (const side of [-1, 1]) {
+        oval(c, side * 161, -179, 69, 132, ink, side * 0.62)
+        oval(c, side * 161, -179, 39, 87, '#ffadb6', side * 0.62)
+      }
+      oval(c, 0, -186, 91, 144, ink)
+      oval(c, 0, 11, 216, 246, ink)
+      oval(c, 0, 11, 199, 230, '#fffaf2')
+      for (const side of [-1, 1]) {
+        fillPoly(c, [[side * 28, -223], [side * 99, -202], [side * 44, -75]], ink)
+        fillPoly(c, [[side * 203, -52], [side * 202, 9], [side * 125, -16]], ink)
+        eye(c, side * 83, 3, 27)
+      }
+      oval(c, 0, 157, 170, 110, '#60586c')
+      for (const x of [-66, 66]) oval(c, x, 138, 19, 24, '#312d40')
+      smile(c, 0, 164, 46, 12, '#fffaf2')
+    },
+  },
+}
+
+export const alphabetArt: Record<string, LetterCard> = { ...ukrainianArt, ...latinArt }
 
 // Renders the cartoon alphabet sticker beside the letter without colliding with strokes or settings stitch.
 export function drawAlphabetCard(

@@ -1,7 +1,7 @@
-import { alphabet } from './alphabet'
+import { alphabets } from './alphabet'
 import { outlines, palettes, playgrounds } from './levels'
 import { languages, text } from './localization'
-import { counts, defaults, speeds, turnModes, type Settings } from './settings'
+import { counts, defaults, levelCount, speeds, turnModes, type Settings } from './settings'
 
 const icons = {
   freePlay: '<path d="M4 15c-3 7 12 7 8 0S9 6 14 7"/><circle cx="17" cy="8" r="4"/>',
@@ -65,6 +65,10 @@ export class Drawer {
           if (d.gameMode !== value) d.levelIndex = 0
           d.gameMode = value as Settings['gameMode']
           break
+        case 'letterSet':
+          if (d.letterSet !== value) d.levelIndex = 0
+          d.letterSet = value as Settings['letterSet']
+          break
         case 'graphics':
           d.graphics = value as Settings['graphics']
           break
@@ -109,7 +113,7 @@ export class Drawer {
     const activeTurn =
       d.gameMode === 'freePlay' || d.turnMode === 'segmented' ? d.turnMode : 'direct'
     const segments = (
-      key: 'autoSpeed' | 'selfCollision' | 'language' | 'graphics' | 'turnMode',
+      key: 'autoSpeed' | 'selfCollision' | 'language' | 'graphics' | 'turnMode' | 'letterSet',
       label: string,
       values: readonly string[],
       disabled = false,
@@ -124,6 +128,7 @@ export class Drawer {
         )
         .join('')}</div>${key === 'turnMode' ? `<p class="turn-hint">${l.turnHint[activeTurn]}</p>` : ''}</fieldset>`
     }
+    const alphabet = alphabets[d.letterSet]
     const list = d.gameMode === 'color' ? playgrounds : outlines
     const preview = (i: number) => {
       const paths = d.gameMode === 'alphabet' ? alphabet[i].strokes : [list[i]]
@@ -136,7 +141,7 @@ export class Drawer {
       })
       return `<svg class="preview" viewBox="-450 -450 900 900" aria-hidden="true">${strokes.join('')}</svg>`
     }
-    const picker = () => `<div class="levels">${Array.from({ length: counts[d.gameMode] }, (_, i) => {
+    const picker = () => `<div class="levels">${Array.from({ length: levelCount(d) }, (_, i) => {
       const label = d.gameMode === 'alphabet' ? alphabet[i].label : i + 1
       return `<button data-action="level" data-value="${i}" aria-label="${l.level} ${label}" aria-pressed="${d.levelIndex === i}">${preview(i)}</button>`
     }).join('')}</div>`
@@ -156,6 +161,7 @@ export class Drawer {
         ${toggle('walls')}
         ${segments('selfCollision', l.collision, ['trimTail', 'overlap'])}`
           : `
+        ${d.gameMode === 'alphabet' ? segments('letterSet', l.letterSet, keys(alphabets)) : ''}
         <button data-action="levels" class="choose">${preview(d.levelIndex)}${l.levels}${icon('next')}</button>
         ${segments('turnMode', l.turns, ['direct', 'segmented'])}`
       }

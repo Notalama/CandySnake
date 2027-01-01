@@ -57,3 +57,39 @@ const letters: Record<string, Point[][]> = {
 }
 
 export const alphabet = Object.entries(letters).map(([label, strokes]) => ({ label, strokes }))
+
+// Share the stroke geometry for matching capitals, keeping the labels in
+// their own scripts for the picker and the illustrated word cards.
+const latin: Record<string, Point[][]> = {
+  A: letters.А,
+  B: letters.В,
+  C: letters.С,
+  D: [[...line(-210, 310, -210, -310), ...arc(-40, 0, 280, 310, -90, 90), pt(-210, 310)]],
+  E: letters.Е,
+  F: [line(-210, 310, -210, -310, 210, -310), line(-210, -20, 130, -20)],
+  G: [[...arc(15, 0, 270, 310, -43, -360), pt(20, 0)]],
+  H: letters.Н,
+  I: [line(-155, -310, 155, -310), line(0, -310, 0, 310), line(-155, 310, 155, 310)],
+  J: [line(-80, -310, 250, -310), [pt(115, -310), ...arc(-55, 130, 170, 180, 0, 180)]],
+  K: letters.К,
+  L: [line(-195, -310, -195, 310, 220, 310)],
+  M: letters.М,
+  N: [line(-210, 310, -210, -310, 210, 310, 210, -310)],
+  O: letters.О,
+  P: letters.Р,
+  Q: [...letters.О, line(75, 125, 285, 335)],
+  R: [...letters.Р, line(15, 50, 240, 310)],
+  S: [[...arc(0, -155, 210, 155, -25, -270), ...arc(0, 155, 225, 155, -90, 155).slice(1)]],
+  T: letters.Т,
+  U: [[pt(-220, -310), ...arc(0, 100, 220, 210, 180, 0), pt(220, -310)]],
+  V: [line(-245, -310, 0, 310, 245, -310)],
+  W: [line(-320, -310, -155, 310, 0, -120, 155, 310, 320, -310)],
+  X: letters.Х,
+  Y: [line(-240, -310, 0, 20, 240, -310), line(0, 20, 0, 310)],
+  Z: [line(-220, -310, 220, -310, -220, 310, 220, 310)],
+}
+
+export const alphabets = {
+  ukrainian: alphabet,
+  latin: Object.entries(latin).map(([label, strokes]) => ({ label, strokes })),
+}

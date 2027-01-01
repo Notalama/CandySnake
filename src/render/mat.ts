@@ -1,4 +1,3 @@
-import { alphabet } from '../alphabet'
 import { palettes } from '../levels'
 import type { Game } from '../game'
 import { dist, resample, tau } from '../math'
@@ -144,16 +143,16 @@ export function paint(canvas: HTMLCanvasElement, game: Game) {
     c.restore()
   }
   c.restore()
-  if (game.strokes) {
+  if (game.letter) {
     drawAlphabetCard(
       c,
-      alphabet[game.settings.levelIndex].label,
+      game.letter.label,
       game.board,
       game.celebration > 0,
       scale,
     )
     c.lineCap = c.lineJoin = 'round'
-    game.strokes.forEach((stroke, i) => {
+    game.letter.strokes.forEach((stroke, i) => {
       const done = game.celebration > 0 || i < game.strokeIndex
       const active = !done && i === game.strokeIndex
       c.beginPath()

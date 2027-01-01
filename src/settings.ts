@@ -1,4 +1,4 @@
-import { alphabet } from './alphabet'
+import { alphabet, alphabets } from './alphabet'
 import { outlines, playgrounds } from './levels'
 
 export const counts = {
@@ -12,6 +12,7 @@ export const turnModes = ['direct', 'rounded', 'segmented'] as const
 
 export interface Settings {
   gameMode: keyof typeof counts
+  letterSet: keyof typeof alphabets
   autoMovement: boolean
   walls: boolean
   autoSpeed: 'verySlow' | 'slow' | 'medium' | 'fast'
@@ -25,6 +26,7 @@ export interface Settings {
 
 export const defaults: Settings = {
   gameMode: 'freePlay',
+  letterSet: 'ukrainian',
   autoMovement: false,
   walls: true,
   autoSpeed: 'slow',
@@ -35,6 +37,10 @@ export const defaults: Settings = {
   language: 'uk',
   levelIndex: 0,
 }
+export function levelCount({ gameMode, letterSet }: Pick<Settings, 'gameMode' | 'letterSet'>) {
+  return gameMode === 'alphabet' ? alphabets[letterSet].length : counts[gameMode]
+}
+
 export const speeds = { verySlow: 74, slow: 118, medium: 173, fast: 230 }
 const key = 'candy-snake'
 
@@ -45,6 +51,7 @@ export function readSettings(): Settings {
       version === 1 &&
       Object.hasOwn(counts, s.gameMode) &&
       Object.hasOwn(speeds, s.autoSpeed) &&
+      (s.letterSet === undefined || Object.hasOwn(alphabets, s.letterSet)) &&
       (s.graphics === undefined || ['classic', 'enhanced'].includes(s.graphics)) &&
       ['uk', 'en'].includes(s.language) &&
       ['trimTail', 'overlap'].includes(s.selfCollision) &&
@@ -52,7 +59,7 @@ export function readSettings(): Settings {
       [s.walls, s.soundEffects, s.autoMovement].every((x) => typeof x === 'boolean') &&
       Number.isInteger(s.levelIndex) &&
       s.levelIndex >= 0 &&
-      s.levelIndex < counts[s.gameMode as Settings['gameMode']]
+      s.levelIndex < levelCount({ ...defaults, ...s })
     )
       return { ...defaults, ...s }
   } catch {

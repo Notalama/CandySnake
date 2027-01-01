@@ -1,8 +1,8 @@
-import { alphabet } from './alphabet'
+import { alphabets } from './alphabet'
 import { bounded, initialTrail, margin, neckLength, radius, spawn, Steering, sweets, type Candy } from './free'
 import { assist, confine, Coverage, guide, outlines, playgrounds, Trace } from './levels'
 import { clamp, dist, mix, project, pt, turn, type Board, type Point } from './math'
-import { counts, type Settings } from './settings'
+import { levelCount, type Settings } from './settings'
 import { spacing, Trail, type Sample } from './trail'
 
 const toward = (from: Point, to: Point, amount: number) => {
@@ -25,8 +25,12 @@ export class Game {
   revision = 0
   trace?: Trace
   strokeIndex = 0
+  get letter() {
+    const { gameMode, letterSet, levelIndex } = this.settings
+    return gameMode === 'alphabet' ? alphabets[letterSet][levelIndex] : undefined
+  }
   get strokes() {
-    return this.settings.gameMode === 'alphabet' ? alphabet[this.settings.levelIndex].strokes : undefined
+    return this.letter?.strokes
   }
   onStroke?: () => void
   private lastStamp = pt()
@@ -109,7 +113,9 @@ export class Game {
   apply(next: Settings) {
     const old = this.settings
     this.settings = { ...next }
-    if (old.gameMode !== next.gameMode || old.levelIndex !== next.levelIndex) this.restart()
+    const newAlphabet = next.gameMode === 'alphabet' && old.letterSet !== next.letterSet
+    if (newAlphabet || old.gameMode !== next.gameMode || old.levelIndex !== next.levelIndex)
+      this.restart()
     else if (this.free && next.walls !== old.walls) this.reframe(this.board, !old.walls)
     else if (this.free && next.turnMode !== old.turnMode) this.steering.align(this.trail)
   }
@@ -180,7 +186,7 @@ export class Game {
       if (this.celebration <= 0) {
         this.settings = {
           ...this.settings,
-          levelIndex: (this.settings.levelIndex + 1) % counts[this.settings.gameMode],
+          levelIndex: (this.settings.levelIndex + 1) % levelCount(this.settings),
         }
         this.restart()
         this.onAdvance?.(this.settings)

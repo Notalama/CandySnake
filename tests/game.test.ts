@@ -423,9 +423,11 @@ it('validates stored preferences and tolerates unavailable storage', () => {
     '{"version":0}',
     JSON.stringify({ version: 1, data: { ...defaults, levelIndex: 27 } }),
     JSON.stringify({ version: 1, data: { ...defaults, turnMode: 'invalid' } }),
+    JSON.stringify({ version: 1, data: { ...defaults, letterSet: 'invalid' } }),
+    JSON.stringify({ version: 1, data: { ...defaults, gameMode: 'alphabet', letterSet: 'latin', levelIndex: 26 } }),
   ])
     expect(readSettings()).toEqual(defaults)
-  const { graphics, turnMode, ...olderSave } = defaults
+  const { graphics, turnMode, letterSet, ...olderSave } = defaults
   value = JSON.stringify({ version: 1, data: { ...olderSave, walls: false } })
   expect(readSettings()).toEqual({ ...defaults, walls: false })
   saveSettings({ ...defaults, walls: false, graphics: 'classic', turnMode: 'rounded', soundEffects: false })
