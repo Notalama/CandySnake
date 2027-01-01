@@ -1,6 +1,8 @@
+import { alphabet } from '../alphabet'
 import { palettes } from '../levels'
 import type { Game } from '../game'
 import { dist, resample, tau } from '../math'
+import { drawAlphabetCard, drawOutlineArt } from './illustrations'
 
 const pale = (hex: string) => {
   const channel = (i: number) => Math.round(255 * 0.8 + parseInt(hex.slice(i, i + 2), 16) * 0.2)
@@ -143,6 +145,13 @@ export function paint(canvas: HTMLCanvasElement, game: Game) {
   }
   c.restore()
   if (game.strokes) {
+    drawAlphabetCard(
+      c,
+      alphabet[game.settings.levelIndex].label,
+      game.board,
+      game.celebration > 0,
+      scale,
+    )
     c.lineCap = c.lineJoin = 'round'
     game.strokes.forEach((stroke, i) => {
       const done = game.celebration > 0 || i < game.strokeIndex
@@ -172,7 +181,11 @@ export function paint(canvas: HTMLCanvasElement, game: Game) {
     })
     return
   }
-  if (game.free || game.celebration) return
+  if (game.free) return
+  if (game.celebration) {
+    if (!game.coverage) drawOutlineArt(c, game.settings.levelIndex, game.shape)
+    return
+  }
   const color = palettes[game.settings.levelIndex % palettes.length]
   if (game.coverage) {
     c.lineJoin = 'round'

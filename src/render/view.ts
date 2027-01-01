@@ -39,10 +39,11 @@ class Archive {
   show(on: boolean) {
     this.layer.visible = this.ribbon.visible = on
   }
-  bake(stage: Stage, body: Body, points: Sample[], r: number) {
+  bake(stage: Stage, body: Body, points: Sample[], r: number, mode: Game['turnMode']) {
     const renderer = stage.renderer
     const parent = body.group.parent!
-    body.write((i) => points[Math.max(0, i)], points.length, 0, r, 0, -500)
+    body.wave = -200
+    body.write((i) => points[Math.max(0, i)], points.length, 0, r, 0, mode)
     const group = new T.Group()
     group.scale.y = 1 / squeeze
     group.add(body.group)
@@ -109,7 +110,7 @@ export class View extends Stage {
     }
     game.onArchive = (points) => {
       this.archive ??= new Archive()
-      this.archive.bake(this, this.body, points, game.brush)
+      this.archive.bake(this, this.body, points, game.brush, game.turnMode)
     }
   }
   private burst(p: Point, n: number) {
@@ -156,12 +157,13 @@ export class View extends Stage {
     }
     const dt = clamp(g.elapsed - this.lastTime, 0, 0.1)
     this.lastTime = g.elapsed
-    this.body.update(g.trail, g.board, g.brush, g.wraps, g.free ? t : 0, reduced ? -300 : g.wave)
+    this.body.wave = reduced || g.wave < 0 ? -200 : g.trail.distance - g.wave
+    this.body.update(g.trail, g.board, g.brush, g.wraps, g.free ? t : 0, g.turnMode)
     const head = g.trail.head
     this.ghost.group.visible = !!this.melting
     if (this.melting) {
       const m = this.melting
-      this.ghost.update(m.trail, g.board, Math.max(0.5, g.brush * m.life ** 0.7), g.wraps, 0, -300)
+      this.ghost.update(m.trail, g.board, Math.max(0.5, g.brush * m.life ** 0.7), g.wraps, 0, g.turnMode)
       m.life -= dt * 2.2
       if (m.life <= 0) this.melting = undefined
     }

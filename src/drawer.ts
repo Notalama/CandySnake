@@ -1,7 +1,7 @@
 import { alphabet } from './alphabet'
 import { outlines, palettes, playgrounds } from './levels'
 import { languages, text } from './localization'
-import { counts, defaults, speeds, type Settings } from './settings'
+import { counts, defaults, speeds, turnModes, type Settings } from './settings'
 
 const icons = {
   freePlay: '<path d="M4 15c-3 7 12 7 8 0S9 6 14 7"/><circle cx="17" cy="8" r="4"/>',
@@ -68,6 +68,9 @@ export class Drawer {
         case 'graphics':
           d.graphics = value as Settings['graphics']
           break
+        case 'turnMode':
+          d.turnMode = value as Settings['turnMode']
+          break
         case 'autoSpeed':
           d.autoSpeed = value as Settings['autoSpeed']
           break
@@ -103,20 +106,24 @@ export class Drawer {
     const scroll = this.dialog.querySelector('section')?.scrollTop ?? 0
     const toggle = (key: 'autoMovement' | 'walls' | 'soundEffects') =>
       `<button class="row" data-action="${key}" data-value="" role="switch" aria-checked="${d[key]}">${l[key]}<i></i></button>`
+    const activeTurn =
+      d.gameMode === 'freePlay' || d.turnMode === 'segmented' ? d.turnMode : 'direct'
     const segments = (
-      key: 'autoSpeed' | 'selfCollision' | 'language' | 'graphics',
+      key: 'autoSpeed' | 'selfCollision' | 'language' | 'graphics' | 'turnMode',
       label: string,
-      values: string[],
+      values: readonly string[],
       disabled = false,
-    ) =>
-      `<fieldset ${disabled ? 'disabled' : ''}><legend>${label}</legend><div class="segments">${values
+    ) => {
+      const current = key === 'turnMode' ? activeTurn : d[key]
+      return `<fieldset ${disabled ? 'disabled' : ''}><legend>${label}</legend><div class="segments">${values
         .map(
           (v) =>
-            `<button data-action="${key}" data-value="${v}" aria-pressed="${v === d[key]}">${
+            `<button data-action="${key}" data-value="${v}" aria-pressed="${v === current}">${
               key === 'language' ? languages[v as keyof typeof languages] : l[v as keyof typeof l]
             }</button>`,
         )
-        .join('')}</div></fieldset>`
+        .join('')}</div>${key === 'turnMode' ? `<p class="turn-hint">${l.turnHint[activeTurn]}</p>` : ''}</fieldset>`
+    }
     const list = d.gameMode === 'color' ? playgrounds : outlines
     const preview = (i: number) => {
       const paths = d.gameMode === 'alphabet' ? alphabet[i].strokes : [list[i]]
@@ -143,11 +150,14 @@ export class Drawer {
       ${
         d.gameMode === 'freePlay'
           ? `
+        ${segments('turnMode', l.turns, turnModes)}
         ${toggle('autoMovement')}
         ${segments('autoSpeed', l.speed, keys(speeds), !d.autoMovement)}
         ${toggle('walls')}
         ${segments('selfCollision', l.collision, ['trimTail', 'overlap'])}`
-          : `<button data-action="levels" class="choose">${preview(d.levelIndex)}${l.levels}${icon('next')}</button>`
+          : `
+        <button data-action="levels" class="choose">${preview(d.levelIndex)}${l.levels}${icon('next')}</button>
+        ${segments('turnMode', l.turns, ['direct', 'segmented'])}`
       }
       ${segments('graphics', l.graphics, ['classic', 'enhanced'])}
       ${toggle('soundEffects')}

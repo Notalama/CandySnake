@@ -1,5 +1,5 @@
 import { alphabet } from './alphabet'
-import { bounded, initialTrail, margin, radius, spawn, Steering, sweets, type Candy } from './free'
+import { bounded, initialTrail, margin, neckLength, radius, spawn, Steering, sweets, type Candy } from './free'
 import { assist, confine, Coverage, guide, outlines, playgrounds, Trace } from './levels'
 import { clamp, dist, mix, project, pt, turn, type Board, type Point } from './math'
 import { counts, type Settings } from './settings'
@@ -48,6 +48,9 @@ export class Game {
   get wraps() {
     return this.free && !this.settings.walls
   }
+  get turnMode() {
+    return this.free || this.settings.turnMode === 'segmented' ? this.settings.turnMode : 'direct'
+  }
   get brush() {
     return this.free ? radius : this.coverage ? 35 : 25
   }
@@ -71,6 +74,7 @@ export class Game {
     const level = this.settings.levelIndex
     if (this.free) {
       this.trail = initialTrail(this.board)
+      if (this.turnMode === 'rounded') this.steering.align(this.trail)
       this.candies = sweets(this.board)
     } else if (this.settings.gameMode === 'color') {
       this.shape = playgrounds[level]
@@ -88,6 +92,8 @@ export class Game {
       this.trace = new Trace(g.path)
       this.candies = g.candies
       this.trail = new Trail(g.path.slice(0, 24), this.board)
+      // The initial tail already covers the opening stretch of the outline.
+      for (let i = 1; i < 24; i++) this.trace.visit(g.path[i - 1], g.path[i], this.brush)
       this.steering.angle = Math.atan2(g.path[23].y - g.path[22].y, g.path[23].x - g.path[22].x)
     }
     this.trail.onArchive = (points) => this.onArchive?.(points)
@@ -105,6 +111,7 @@ export class Game {
     this.settings = { ...next }
     if (old.gameMode !== next.gameMode || old.levelIndex !== next.levelIndex) this.restart()
     else if (this.free && next.walls !== old.walls) this.reframe(this.board, !old.walls)
+    else if (this.free && next.turnMode !== old.turnMode) this.steering.align(this.trail)
   }
   resize(board: Board) {
     if (!this.free) {
@@ -155,9 +162,7 @@ export class Game {
     this.trail = new Trail(path.slice(first), board)
     this.trail.growth = trail.growth + Math.max(0, trail.length - this.trail.length)
     this.steering = new Steering()
-    const a = path.at(-2)!,
-      b = path.at(-1)!
-    this.steering.angle = Math.atan2(b.y - a.y, b.x - a.x)
+    this.steering.align(this.trail)
     this.candies = this.candies.map((c) => ({
       ...c,
       ...bounded(transform(pt(c.x + origin.x, c.y + origin.y)), board),
@@ -187,7 +192,11 @@ export class Game {
       before = this.steering.angle
     if (!target) this.steering.release()
     let next = head
-    if (this.free) next = this.steering.free(head, target, dt, this.board, this.settings)
+    const rounded = this.turnMode === 'rounded'
+    if (rounded) {
+      this.steering.rounded(trail, target, dt, this.board, this.settings, p => this.move(p))
+      next = trail.head
+    } else if (this.free) next = this.steering.free(head, target, dt, this.board, this.settings)
     else if (target) {
       const goal = this.coverage
         ? confine(target, this.shape)
@@ -198,7 +207,7 @@ export class Game {
     const moving = dist(next, head) > 0.0001
     this.tilt += (clamp(-turn(before, this.steering.angle) * 4, -0.15, 0.15) - this.tilt) * dt * 9
     this.look = mix(this.look, this.gaze(moving, target), dt * (moving ? 10 : 4))
-    if (!moving) return
+    if (!moving || rounded) return
     this.trace?.visit(head, next, this.pickupRadius)
     // A fast drag can cross several sweets or a wrap seam in one frame.
     // Keep contact checks and paint stamps as dense as the trail samples.
@@ -222,7 +231,7 @@ export class Game {
     const trail = this.trail
     trail.move(next, !this.free)
     if (this.free && this.settings.selfCollision === 'trimTail') {
-      const cut = trail.trim()
+      const cut = trail.trim(this.turnMode === 'rounded' ? neckLength : undefined)
       if (cut?.length) {
         this.onTrim?.(cut)
         const bubbles = cut.filter((_, i) => i % 9 === 0).slice(-16)

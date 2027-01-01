@@ -1,28 +1,38 @@
 import * as T from 'three'
+import { radius as beadSpacing } from '../free'
 import { clamp, dist, type Board } from '../math'
+import type { Settings } from '../settings'
 import { tiles, type Sample, type Trail } from '../trail'
 import { Spine } from './spine'
-import { rise } from './stage'
+import { rise, squeeze } from './stage'
 
 // The ribbon is a swept round tube. Depth is biased by path order rather
 // than piling up physical height each time the child crosses a line.
 const vertexShader = `
   attribute vec3 along;
+  #ifdef BEADS
+    uniform float beadRadius;
+    uniform float relief;
+  #endif
   centroid varying vec3 detail;
   varying vec3 n;
   void main() {
-    detail=along;
     n=normal;
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-    #ifdef SHADOW
-      gl_Position.z=.38-.30*along.z;
+    #ifdef BEADS
+      vec3 pos=vec3(along.xy,0.)+position*beadRadius;
+      detail=vec3(0.,0.,along.z+normal.z*relief);
     #else
-      gl_Position.z=.38-.30*along.z-.0015*normal.z;
+      vec3 pos=position;
+      detail=along;
     #endif
+    pos.y-=${rise}*pos.z;
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
+    gl_Position.z=.38-.30*detail.z;
   }`
 const fragmentShader = `
   uniform float straight;
   uniform bool enhanced;
+  uniform float wave;
   centroid varying vec3 detail;
   varying vec3 n;
   float spot(vec2 p,vec2 center,vec2 size) {
@@ -34,18 +44,28 @@ const fragmentShader = `
       if(x>.98) discard;
       gl_FragColor=vec4(.30,.105,.032,.23*(1.-smoothstep(.14,1.,x)));
     #else
-      vec3 normal=normalize(n);
+      // Rotate screen-space normals into the tilted studio lighting.
+      vec3 normal=normalize(vec3(n.x,${squeeze}*n.y-${rise}*n.z,${rise}*n.y+${squeeze}*n.z));
       float light=dot(normal,normalize(vec3(-.45,.59,.78)));
       float glow=pow(max(0.,dot(normal,normalize(vec3(-.28,.28,.94)))),21.);
       vec3 color=mix(vec3(.17,.68,.40),vec3(.36,.86,.45),normal.z*.53+.25*light);
       float belly=1.-smoothstep(.26,.31,normal.z);
       color=mix(color,vec3(1.,.90,.62),belly);
+      #ifdef BEADS
+      vec2 p=n.xy;
+      float spots=spot(p,vec2(.09,.18),vec2(.225))+spot(p,vec2(-.22,.38),vec2(.085));
+      #else
       vec2 p=vec2(mod(detail.x,96.),detail.y);
       float spots=spot(p,vec2(39.,.13),vec2(14.,.245))
         +spot(p,vec2(56.,-.20),vec2(6.4,.13))+spot(p,vec2(22.,-.20),vec2(5.,.107));
+      #endif
       color=mix(color,vec3(.87,.97,.41),spots*.81);
       color*=mix(vec3(.63,.62,.66)+.47*light,vec3(.90)+.10*light,belly);
       color+=.14*glow+.07*pow(1.-max(normal.z,0.),3.);
+      #ifndef BEADS
+      float pulse=(detail.x-wave)/38.;
+      color+=vec3(.25,.18,.04)*exp(-pulse*pulse);
+      #endif
       if(enhanced) {
         // Tinted vinyl, warm reflected light and a narrow softbox reflection.
         float facing=clamp(dot(normal,vec3(0.,-.259,.966)),0.,1.);
@@ -101,7 +121,7 @@ class Strip {
         fragmentShader,
         defines: shade ? { SHADOW: 1 } : {},
         side: T.DoubleSide,
-        uniforms: { straight: { value: 0 }, enhanced: { value: false } },
+        uniforms: { straight: { value: 0 }, enhanced: { value: false }, wave: { value: -200 } },
         transparent: shade,
         depthWrite: !shade,
         // Overlapping shadows keep the strongest value and never add up to a
@@ -123,49 +143,87 @@ class Strip {
   }
 }
 
+// One draw call for the whole chain. Shared geometry also keeps translated
+// copies on opposite edges in sync.
+class Beads {
+  geometry = new T.InstancedBufferGeometry()
+  centers = new T.InstancedBufferAttribute(new Float32Array(512 * 3), 3).setUsage(
+    T.DynamicDrawUsage,
+  )
+  material = new T.ShaderMaterial({
+    vertexShader,
+    fragmentShader,
+    defines: { BEADS: 1 },
+    uniforms: { enhanced: { value: false }, beadRadius: { value: 0 }, relief: { value: 0 } },
+  })
+  mesh = new T.Mesh(this.geometry, this.material)
+  constructor() {
+    const sphere = new T.SphereGeometry(1, 28, 20)
+    this.geometry.setIndex(sphere.index)
+    for (const key of ['position', 'normal'])
+      this.geometry.setAttribute(key, sphere.getAttribute(key))
+    this.geometry.setAttribute('along', this.centers)
+    this.geometry.instanceCount = 0
+    this.mesh.frustumCulled = false
+  }
+}
+
+const capacity = 4096
 const sides = 20
 const angles = Array.from({ length: sides + 1 }, (_, i) => {
-  const a = (i / sides - 0.5) * 3.89
+  const a = (i / sides - 0.5) * Math.PI
   return { a, sin: Math.sin(a), cos: Math.cos(a) }
 })
 type Path = Pick<Trail, 'points' | 'head' | 'start' | 'tail' | 'distance' | 'length'>
 export class Body {
   group = new T.Group()
   private spine = new Spine(2600)
-  private tube = new Strip(sides, 2600)
-  private shade = new Strip(6, 2600, true)
+  private beads = new Beads()
+  private tube = new Strip(sides, capacity)
+  private shade = new Strip(6, capacity, true)
   private copies = new Map<string, T.Group>()
   private lastHead?: Trail['head']
-  private lastWave = -1
+  private lastMode?: Settings['turnMode']
   private lastRadius = 0
   private meshes: T.Mesh[]
   // A fading section always sorts underneath the living snake.
   constructor(private ghost = false) {
-    this.meshes = [this.shade.mesh, this.tube.mesh]
+    this.meshes = [this.shade.mesh, this.tube.mesh, this.beads.mesh]
     this.group.add(...this.meshes)
   }
   set enhanced(on: boolean) {
     const material = this.tube.mesh.material as T.ShaderMaterial
-    material.uniforms.enhanced.value = on
+    material.uniforms.enhanced.value = this.beads.material.uniforms.enhanced.value = on
+  }
+  set wave(s: number) {
+    const material = this.tube.mesh.material as T.ShaderMaterial
+    material.uniforms.wave.value = s
   }
   // The canvas is premultiplied, the stored drawing layer is not.
   baking(on: boolean) {
     const m = this.shade.mesh.material as T.ShaderMaterial
     m.uniforms.straight.value = Number(on)
   }
-  update(trail: Path, board: Board, r: number, wrap: boolean, t: number, wave: number) {
-    if (wave > trail.length + 160) wave = -200
-    if (!t && this.lastHead === trail.head && wave === this.lastWave && r === this.lastRadius) return
+  update(
+    trail: Path,
+    board: Board,
+    r: number,
+    wrap: boolean,
+    t: number,
+    mode: Settings['turnMode'],
+  ) {
+    if (!t && this.lastHead === trail.head && mode === this.lastMode && r === this.lastRadius)
+      return
     this.lastRadius = r
     this.lastHead = trail.head
-    this.lastWave = wave
+    this.lastMode = mode
     const path = trail.points
     const first = path[0]
     const before = trail.start > first.s ? { ...trail.tail, s: trail.start } : first
     const end = { ...trail.head, s: trail.distance }
     const count = path.length + Number(dist(path.at(-1)!, end) > 0.01)
     const get = (i: number) => (i <= 0 ? before : i >= path.length ? end : path[i])
-    this.write(get, count, trail.start, r, t, wave)
+    this.write(get, count, trail.start, r, t, mode)
     // A copy is translated by a whole period. The triangles themselves
     // never run between projected points on opposite screen edges.
     for (const clone of this.copies.values()) clone.visible = false
@@ -195,47 +253,88 @@ export class Body {
         }
     }
   }
-  write(get: (i: number) => Sample, count: number, start: number, r: number, t: number, wave: number) {
-    const tube = this.tube,
-      shade = this.shade
+  write(
+    get: (i: number) => Sample,
+    count: number,
+    start: number,
+    r: number,
+    t: number,
+    mode: Settings['turnMode'] = 'direct',
+  ) {
+    const { tube, shade, beads, spine } = this
     const front = get(count - 1)
-    this.spine.update(get, count, r)
-    const span = Math.max(front.s - start, 1)
-    for (let i = 0; i < count; i++) {
+    const segmented = mode === 'segmented'
+    spine.update(get, count, r, mode === 'rounded')
+    // Height wins locally inside folds, path order wins at distant crossings.
+    const relief = segmented ? 4 : 2
+    const span = Math.max(front.s - start, 1) + relief * r
+    const scale = (this.ghost ? 0.2 : 1) / span
+    const depth = (s: number) => (this.ghost ? -0.3 : 0) + (s - start) * scale
+    let rings = 0,
+      sections = 0
+    // Anchor spacing to the head, so each bead travels down the path.
+    const step = this.ghost ? beadSpacing : Math.max(r, 1)
+    let bead = front.s - Math.floor((front.s - start) / step) * step
+    spine.rings(count, capacity, (i, angle) => {
       const p = get(i)
-      const dx = Math.cos(this.spine.angle(i)), dy = -Math.sin(this.spine.angle(i))
-      const tail = Math.max(0, p.s - start),
-        neck = front.s - p.s
-      const taper =
-        Math.sqrt(clamp(tail / (r * 0.55), 0, 1)) *
-        (this.ghost ? Math.sqrt(clamp(neck / (r * 0.55), 0, 1)) : 1) *
-        (0.39 + 0.61 * Math.sin(Math.min(1, tail / (r * 3.3)) * 1.57))
-      const radius = r * taper * (1 + 0.125 * Math.exp(-(((neck - wave) / 38) ** 2)))
+      const dx = Math.cos(angle),
+        dy = -Math.sin(angle)
+      const tail = Math.max(0, p.s - start)
+      const end = this.ghost ? Math.min(tail, front.s - p.s) : tail
+      const cap = clamp(1 - end / r, 0, 1)
+      const radius = r * Math.sqrt(1 - cap * cap)
       const sway = Math.sin(t * 2.2) * 4 * Math.max(0, 1 - tail / 90)
-      const x = this.spine.x(i) - dy * sway,
-        y = -this.spine.y(i) + dx * sway
-      const level = this.ghost ? (i / count) * 0.2 - 0.3 : (p.s - start) / span
-      // Bias shadows behind their own bend but in front of older crossings.
-      const shadowLevel = this.ghost ? -0.4 : Math.max(-0.08, level - (4 * r) / span)
-      for (let j = 0; j <= sides; j++) {
-        const { a, sin, cos } = angles[j],
-          k = i * (sides + 1) + j
-        const offset = sin * radius
-        tube.position.setXYZ(k, x - dy * offset, y + dx * offset - rise * r, r + radius * cos)
-        tube.normals.setXYZ(k, -dy * sin, dx * sin, cos)
-        // The half facing away from the camera sits behind neighbouring rings.
-        const hidden = cos < rise * dx * sin
-        tube.along.setXYZ(k, p.s, a, hidden ? Math.max(-0.4, level - 14 / count) : level)
+      const x = spine.x(i) - dy * sway,
+        y = -spine.y(i) + dx * sway
+      const level = depth(p.s)
+      const shadowLevel = this.ghost ? -0.4 : Math.max(-0.08, level - 4 * r * scale)
+      if (segmented) {
+        if (bead <= p.s && sections < beads.centers.count) {
+          const prev = Math.max(0, i - 1)
+          const f = (p.s - bead) / (p.s - get(prev).s || 1)
+          beads.centers.setXYZ(
+            sections++,
+            x + f * (spine.x(prev) - x),
+            y + f * (-spine.y(prev) - y),
+            depth(bead),
+          )
+          bead += step
+        }
+      } else {
+        for (let j = 0; j <= sides; j++) {
+          const { a, sin, cos } = angles[j],
+            k = rings * (sides + 1) + j
+          const offset = sin * radius
+          // Cross-sections face the orthographic camera. The two outermost
+          // vertices project exactly one diameter apart in every direction.
+          tube.position.setXYZ(k, x - dy * offset, y + dx * offset, r + radius * cos)
+          const axial = this.ghost && end !== tail ? cap : -cap
+          tube.normals.setXYZ(
+            k,
+            dx * axial - (dy * offset) / r,
+            dy * axial + (dx * offset) / r,
+            (cos * radius) / r,
+          )
+          tube.along.setXYZ(k, p.s, a, level + relief * radius * cos * scale)
+        }
       }
       for (let j = 0; j <= shade.sides; j++) {
         const s = j / 3 - 1,
           w = s * radius * 1.65,
-          k = i * 7 + j
+          k = rings * 7 + j
         shade.position.setXYZ(k, x + 5 - dy * w, y - r * 0.47 + dx * w, 0)
         shade.along.setXYZ(k, p.s, s, shadowLevel)
       }
+      rings++
+    })
+    beads.geometry.instanceCount = sections
+    if (segmented) {
+      beads.material.uniforms.beadRadius.value = r
+      beads.material.uniforms.relief.value = relief * r * scale
+      beads.centers.needsUpdate = true
     }
-    tube.count = shade.count = count
+    tube.count = segmented ? 0 : rings
+    shade.count = rings
     tube.commit()
     shade.commit()
   }

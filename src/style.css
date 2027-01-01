@@ -269,6 +269,13 @@ button[aria-pressed='true'] {
   box-shadow: 0 2px 5px #70523920;
   background: #fffefa;
 }
+.turn-hint {
+  margin: 7px 3px 0;
+  min-height: 2.7em;
+  color: #785f54;
+  font-size: 13px;
+  line-height: 1.35;
+}
 .restart,
 .choose {
   width: 100%;

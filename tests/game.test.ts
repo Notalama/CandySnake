@@ -3,6 +3,7 @@ import { Game } from '../src/game'
 import { bounded, initialTrail, spawn, sweets } from '../src/free'
 import { lift, Pointer } from '../src/input'
 import { Coverage, guide, inside, outlines, playgrounds } from '../src/levels'
+import { outlineArt } from '../src/render/illustrations'
 import { Clock } from '../src/loop'
 import { dist, project, pt, size, type Point } from '../src/math'
 import { defaults, readSettings, saveSettings, type Settings } from '../src/settings'
@@ -330,13 +331,13 @@ describe('drawing', () => {
       expect(g.celebration).toBeGreaterThan(2)
       expect(g.candies).toHaveLength(0)
       run(g, 3)
-      expect(g.settings.levelIndex).toBe((levelIndex + 1) % 12)
+      expect(g.settings.levelIndex).toBe((levelIndex + 1) % outlines.length)
       const start = g.trail.head
       run(g, 2)
       expect(g.trail.head).toEqual(start)
     },
   )
-  it('keeps the final candy and waits for the head to trace the gap under the tail', () => {
+  it('keeps the final candy and completes as soon as the head reaches the starting tail', () => {
     const g = game({ gameMode: 'drawing' })
     const candies = [...g.candies]
     for (const p of candies.slice(0, -1)) reach(g, p)
@@ -346,11 +347,10 @@ describe('drawing', () => {
     expect(g.candies).toHaveLength(0)
     expect(g.celebration).toBe(0)
     expect(g.trace?.hint).toBeDefined()
+    expect(dist(g.trace!.hint!, g.trail.tail)).toBeGreaterThan(g.brush)
     run(g, 3)
     expect(g.settings.levelIndex).toBe(0)
     reach(g, g.trail.tail)
-    expect(g.celebration).toBe(0)
-    reach(g, g.trace!.path[23])
     expect(g.celebration).toBeGreaterThan(0)
   })
   it('allows out-of-order pickups but rejects shortcuts through the centre', () => {
@@ -377,6 +377,21 @@ describe('drawing', () => {
     reach(g, candy)
     expect(g.candies).not.toContain(candy)
   })
+  it('provides a completion illustration for every drawing outline', () => {
+    expect(outlineArt).toHaveLength(outlines.length)
+  })
+  it('allows segmented view in drawing modes while keeping rounded fallback to direct', () => {
+    const g = game({ gameMode: 'drawing', turnMode: 'segmented' })
+    expect(g.turnMode).toBe('segmented')
+    g.apply({ ...g.settings, gameMode: 'color' })
+    expect(g.turnMode).toBe('segmented')
+    g.apply({ ...g.settings, gameMode: 'alphabet' })
+    expect(g.turnMode).toBe('segmented')
+    g.apply({ ...g.settings, gameMode: 'drawing', turnMode: 'rounded' })
+    expect(g.turnMode).toBe('direct')
+    g.apply({ ...g.settings, gameMode: 'freePlay' })
+    expect(g.turnMode).toBe('rounded')
+  })
   it('bounds live path memory and delivers stationary sections without gaps', () => {
     const g = game({ gameMode: 'drawing' })
     const tail = g.trail.tail
@@ -388,6 +403,10 @@ describe('drawing', () => {
     expect(g.trail.points.length).toBeLessThanOrEqual(1800)
     expect(g.trail.tail).toEqual(tail)
   })
+})
+
+it('starts with sections and sound enabled', () => {
+  expect(defaults).toMatchObject({ turnMode: 'segmented', soundEffects: true })
 })
 
 it('validates stored preferences and tolerates unavailable storage', () => {
@@ -403,12 +422,15 @@ it('validates stored preferences and tolerates unavailable storage', () => {
     '{}',
     '{"version":0}',
     JSON.stringify({ version: 1, data: { ...defaults, levelIndex: 27 } }),
+    JSON.stringify({ version: 1, data: { ...defaults, turnMode: 'invalid' } }),
   ])
     expect(readSettings()).toEqual(defaults)
-  const { graphics, ...olderSave } = defaults
+  const { graphics, turnMode, ...olderSave } = defaults
   value = JSON.stringify({ version: 1, data: { ...olderSave, walls: false } })
   expect(readSettings()).toEqual({ ...defaults, walls: false })
-  saveSettings({ ...defaults, walls: false, graphics: 'classic' })
+  saveSettings({ ...defaults, walls: false, graphics: 'classic', turnMode: 'rounded', soundEffects: false })
+  expect(readSettings().soundEffects).toBe(false)
+  expect(readSettings().turnMode).toBe('rounded')
   expect(readSettings().graphics).toBe('classic')
   expect(readSettings().walls).toBe(false)
   vi.stubGlobal('localStorage', undefined)

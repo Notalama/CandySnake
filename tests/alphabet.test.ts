@@ -3,10 +3,16 @@ import { alphabet } from '../src/alphabet'
 import { Game } from '../src/game'
 import { assist, guide } from '../src/levels'
 import { dist, pt, size } from '../src/math'
+import { alphabetArt } from '../src/render/illustrations'
 import { defaults } from '../src/settings'
 
 it('provides all Ukrainian capitals in order, without an extra closing edge', () => {
   expect(alphabet.map(a => a.label).join('')).toBe('АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ')
+  for (const { label } of alphabet) {
+    const card = alphabetArt[label]
+    expect(card).toBeDefined()
+    expect(card.word[card.highlight]).toBe(label)
+  }
   const open = [pt(-200, 100), pt(0, -200), pt(200, 100)]
   expect(assist(pt(0, 95), open, false)).toEqual(pt(0, 95))
 })

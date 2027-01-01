@@ -111,8 +111,8 @@ export class Trail {
     while (this.points.length > 1 && this.points[1].s <= this.start)
       this.cells.drop(this.points.shift()!)
   }
-  trim() {
-    const hit = this.cells.closest(this.head, this.start, this.distance - 265, this.touching ? 84 : 64)
+  trim(neck = 265) {
+    const hit = this.cells.closest(this.head, this.start, this.distance - neck, this.touching ? 84 : 64)
     if (!hit) {
       this.touching = false
       return

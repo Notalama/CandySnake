@@ -8,12 +8,15 @@ export const counts = {
   alphabet: alphabet.length,
 }
 
+export const turnModes = ['direct', 'rounded', 'segmented'] as const
+
 export interface Settings {
   gameMode: keyof typeof counts
   autoMovement: boolean
   walls: boolean
   autoSpeed: 'verySlow' | 'slow' | 'medium' | 'fast'
   selfCollision: 'trimTail' | 'overlap'
+  turnMode: (typeof turnModes)[number]
   graphics: 'classic' | 'enhanced'
   soundEffects: boolean
   language: 'uk' | 'en'
@@ -26,8 +29,9 @@ export const defaults: Settings = {
   walls: true,
   autoSpeed: 'slow',
   selfCollision: 'trimTail',
+  turnMode: 'segmented',
   graphics: 'enhanced',
-  soundEffects: false,
+  soundEffects: true,
   language: 'uk',
   levelIndex: 0,
 }
@@ -44,6 +48,7 @@ export function readSettings(): Settings {
       (s.graphics === undefined || ['classic', 'enhanced'].includes(s.graphics)) &&
       ['uk', 'en'].includes(s.language) &&
       ['trimTail', 'overlap'].includes(s.selfCollision) &&
+      (s.turnMode === undefined || turnModes.includes(s.turnMode)) &&
       [s.walls, s.soundEffects, s.autoMovement].every((x) => typeof x === 'boolean') &&
       Number.isInteger(s.levelIndex) &&
       s.levelIndex >= 0 &&

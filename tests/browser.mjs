@@ -115,6 +115,31 @@ try {
   await click('save')
   await frame()
   assert.equal(await page.evaluate(() => window.toy.view.enhanced), true)
+  for (const mode of ['rounded', 'segmented', 'direct']) {
+    const before = await head()
+    await open()
+    await click('turnMode', mode)
+    await click('save')
+    assert.deepEqual(await head(), before)
+    await page.reload({ waitUntil: 'networkidle' })
+    assert.equal(await page.evaluate(() => window.toy.game.settings.turnMode), mode)
+    await page.evaluate(() => {
+      const { game: g } = window.toy
+      g.restart()
+      g.candies = []
+      g.trail.growth = 900
+      for (const [x, y] of [[335, 40], [337, 40.2], [60, 120], [15, 220]]) {
+        for (let i = 0; i < 40; i++) g.tick(1 / 120, { x, y })
+      }
+      g.tick(1 / 120, null)
+      window.toy.view.draw()
+    })
+    await frame()
+    await shot(`turn-${mode}`)
+    const sections = await page.evaluate(() => window.toy.view.body.beads.geometry.instanceCount)
+    assert.equal(sections > 0, mode === 'segmented')
+  }
+  await page.reload({ waitUntil: 'networkidle' })
   await page.mouse.move(850, 550)
   await page.mouse.down()
   await page.waitForFunction(() => window.toy.game.trail.head.x > 190)
@@ -238,7 +263,7 @@ try {
   await page.evaluate(() => {
     const g = window.toy.game
     const path = g.trace.path
-    for (let i = 24; i < path.length; i++) g.tick(1 / 120, path[i])
+    for (let i = 24; i < path.length - 16; i++) g.tick(1 / 120, path[i])
   })
   assert.equal(await page.evaluate(() => window.toy.game.candies.length), 0)
   assert.equal(await page.evaluate(() => window.toy.game.celebration), 0)
@@ -247,7 +272,7 @@ try {
   await shot('last-gap')
   await page.evaluate(() => {
     const g = window.toy.game
-    for (const p of g.trace.path.slice(0, 24)) g.tick(1 / 120, p)
+    for (const p of g.trace.path.slice(-16)) g.tick(1 / 120, p)
   })
   await page.waitForFunction(() => window.toy.game.celebration > 0)
   await frame()

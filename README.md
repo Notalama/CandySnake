@@ -30,9 +30,17 @@ The default language is Ukrainian; switch to English under **Мова**. Setting
 
 - **Вільна гра / Free Play:** Collect sweets to grow. Touching a distant part of the body trims the tail by default; the loose piece softly melts away. Choose Overlap to cross freely. Walls slide and stop safely. With walls off, hold near the edge to cross to the opposite side. Automatic Movement continues after release, turns away from walls and has four speeds, from Very Slow to Fast. The default is off, with Slow selected.
 - **Замалюй поле / Color the Playground:** Paint six different silhouettes with a growing, anchored snake. Only newly covered area counts. Filling about 81% of the reachable area completes the picture.
-- **Малюй цукерками / Candy Drawing:** Follow the dotted sweets through twelve outlines: circle, oval, triangle, square, heart, star, cloud, apple, fish, flower, butterfly and bunny. The closest sweet is slightly larger as a wordless hint. Order doesn't matter. Sweep the head over every sweet and the entire dotted path, including the starting tail. A coral ring marks any remaining gap after the last sweet. The finished outline appears for about three seconds before the next level starts.
+- **Малюй цукерками / Candy Drawing:** Follow the dotted sweets through 102 unique outlines (basic shapes, nature, fruits, treats, objects, vehicles and animals). The closest sweet is slightly larger as a wordless hint. Order doesn't matter. The starting tail already counts as traced; sweep the head over every sweet and close the outline back to the tail. A coral ring marks any remaining uncovered gap after the last sweet. Once completed, a cartoon illustration of the shape fills the finished outline for about three seconds before the next level starts.
 
-The guided modes use manual movement, safe edges and overlap without changing the Free Play controls. **Choose Level** shows all unlocked shapes for the selected drawing mode. Progress cycles back to the first shape. Short synthesized sound effects are optional and off by default.
+The guided modes use precise manual movement, safe edges and overlap without changing the Free Play controls. **Choose Level** shows all unlocked shapes for the selected drawing mode. Progress cycles back to the first shape. Short synthesized sound effects are on by default and can be turned off under **Звуки / Sound Effects**.
+
+### Snake turns
+
+Open **Повороти змійки / Snake Turns** and save to switch without restarting.
+
+- **Вільні / Direct**. The head follows the drag directly. The body keeps its width even when the finger reverses.
+- **Плавні / Rounded** is available in Free Play. It filters small pointer movements and limits curvature during both dragging and automatic movement. The tightest U-turn puts the two centre lines one body width apart, so the inner edges meet. A tiny circle can bring the head to rest against the neck. Drag away to continue. The head can lag behind the finger or stop short of an unreachable target. Distant crossings still use the selected self-collision rule.
+- **Секційні / Segmented** is the default in all modes and uses direct steering with round 3D sections spaced along the trail.
 
 ### Graphics
 
@@ -40,7 +48,7 @@ Under **Графіка / Graphics**, choose **Покращена / Enhanced** (d
 
 ### Ukrainian Letters
 
-Choose **Вивчай літери / Ukrainian Letters** to trace 33 printed capitals. The language setting changes the menu language. The alphabet stays Ukrainian. Follow the sweets on the highlighted stroke. When a stroke turns green, lift your finger and start again at the snake's new position. Other strokes stay visible as pale guides. A coral ring indicates a missed section. Letters advance after every stroke has been traced, then cycle from Я to А.
+Choose **Вивчай літери / Ukrainian Letters** to trace 33 printed capitals. A cartoon illustration and Ukrainian word for each letter appear beside the guide. The language setting changes the menu language. The alphabet stays Ukrainian. Follow the sweets on the highlighted stroke. When a stroke turns green, lift your finger and start again at the snake's new position. Other strokes stay visible as pale guides. A coral ring indicates a missed section. Letters advance after every stroke has been traced, then cycle from Я to А.
 
 ## Static hosting and iPad
 
@@ -65,7 +73,7 @@ Alternatively, use `CHROME=/path/to/chrome npm run test:browser` for an existing
 ## Implementation and limits
 
 - `src/game.ts`, `free.ts`, `trail.ts` and `levels.ts` contain the WebGL-independent simulation. A capped 120 Hz fixed step drives steering, distance samples, a spatial index, unique coverage and level progression. The short screen dimension is 1,000 world units. Drawing coordinates stay square across rotations; Free Play reorients the active path with the board.
-- `src/render/` contains the orthographic scene, swept tube, vinyl character, procedural candy models, contact shadows and painted mat. The rendering spine smooths position and heading independently from the input path. A shader orders crossings and contact shadows by path distance. Free Play caps the live length at 12,000 units. Very long drawings bake older stationary tube sections into a fixed 1,536² layer, keeping a CPU copy for context restoration. Overlapping shadows keep only the strongest value, so retraced lines never darken. Pixel ratio is capped at 2 with a total pixel budget and reduces on sustained slow frames; if that does not help (for example, Low Power Mode caps the display at 30 FPS), full sharpness returns. Idle rendering is throttled. Reduced-motion preferences suppress decorative movement and particles.
+- `src/render/` contains the orthographic scene, swept tube, instanced sections, vinyl character, procedural candy models, contact shadows and painted mat. The tube follows the tangents of the rendered path and fans out at sharp bends. Rounded steering supplies its own arcs and skips positional smoothing. A shader orders crossings and contact shadows by path distance. Free Play caps the live length at 12,000 units. Very long drawings bake older stationary tube sections into a fixed 1,536² layer, keeping a CPU copy for context restoration. Overlapping shadows keep only the strongest value, so retraced lines never darken. Pixel ratio is capped at 2 with a total pixel budget and reduces on sustained slow frames; if that does not help (for example, Low Power Mode caps the display at 30 FPS), full sharpness returns. Idle rendering is throttled. Reduced-motion preferences suppress decorative movement and particles.
 - `src/input.ts`, `drawer.ts`, `settings.ts` and `localization.ts` handle input, the modal draft, versioned preferences and translations. Backgrounding or losing WebGL clears the pointer and pauses simulation.
 - Use a modern browser with WebGL 2, Pointer Events and native dialogs (target Safari 16+). System edge gestures, Home indicator gestures and browser chrome are controlled by iPadOS. A browser emulator cannot validate real-device palm rejection, Safari toolbar changes, standalone installation, GPU memory pressure, thermal performance or sustained frame rate. Check these on the intended iPad in both orientations and Split View.
 
